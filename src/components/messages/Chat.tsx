@@ -25,7 +25,7 @@ export function Chat({ partnerId, onChanged }: { partnerId: string; onChanged: (
     const { user, session } = useAuth();
     const navigate = useNavigate();
     const toast = useToast();
-    const { detail, messages, status, typing, loadingOlder, loadOlder, retryLoad, send, retry, discard, notifyTyping } = useConversation(partnerId);
+    const { detail, messages, status, typing, loadingOlder, olderFailed, loadOlder, retryLoad, send, retry, discard, notifyTyping } = useConversation(partnerId);
     const [replyingTo, setReplyingTo] = useState<Message | null>(null);
     const [image, setImage] = useState<string | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -86,7 +86,7 @@ export function Chat({ partnerId, onChanged }: { partnerId: string; onChanged: (
                 className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
                 onScroll={e => {
                     const el = e.currentTarget;
-                    if (el.scrollHeight - el.clientHeight + el.scrollTop < 200) void loadOlder();
+                    if (!olderFailed && el.scrollHeight - el.clientHeight + el.scrollTop < 200) void loadOlder();
                 }}
             >
                 <div className="px-3 py-4 md:px-5" role="log" aria-label="Mensajes">
@@ -98,6 +98,12 @@ export function Chat({ partnerId, onChanged }: { partnerId: string; onChanged: (
                         </div>
                     )}
                     {loadingOlder && <div className="flex justify-center pb-4 text-muted-foreground"><Spinner className="size-5" /></div>}
+                    {olderFailed && (
+                        <div role="alert" className="pb-4 text-center text-sm text-muted-foreground">
+                            <p className="mb-2">No se pudieron cargar los mensajes anteriores</p>
+                            <Button variant="outline" size="sm" onClick={() => loadOlder()}>Reintentar</Button>
+                        </div>
+                    )}
                     {status === 'ready' && messages.length === 0 && partner && (
                         <div className="flex flex-col items-center py-10 text-center">
                             <Avatar name={partner.full_name} url={partner.avatar_url} size="xl" />

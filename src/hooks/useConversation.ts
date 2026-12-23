@@ -21,6 +21,7 @@ export function useConversation(partnerId: string) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [status, setStatus] = useState<Status>('loading');
     const [loadingOlder, setLoadingOlder] = useState(false);
+    const [olderFailed, setOlderFailed] = useState(false);
     const [typing, setTyping] = useState(false);
     const outbox = useRef(new Map<string, Outgoing>());
     const tokenRef = useRef(token);
@@ -89,11 +90,14 @@ export function useConversation(partnerId: string) {
         const oldest = messages.find(m => !m.pending);
         if (!oldest || loadingOlder || !detail?.has_more) return;
         setLoadingOlder(true);
+        setOlderFailed(false);
         try {
             const data = await api<ConversationDetail>(`/messages/${partnerId}?before=${encodeURIComponent(oldest.created_at)}`, { token: tokenRef.current });
             setMessages(prev => [...data.messages, ...prev]);
             setDetail(prev => prev && { ...prev, has_more: data.has_more });
-        } catch { /* se reintenta al volver a subir */ } finally {
+        } catch {
+            setOlderFailed(true);
+        } finally {
             setLoadingOlder(false);
         }
     }, [messages, loadingOlder, detail?.has_more, partnerId]);
@@ -138,5 +142,5 @@ export function useConversation(partnerId: string) {
         setMessages(prev => prev.filter(m => m.id !== id));
     }, []);
 
-    return { detail, messages, status, typing, loadingOlder, loadOlder, retryLoad: sync, send, retry: deliver, discard, notifyTyping };
+    return { detail, messages, status, typing, loadingOlder, olderFailed, loadOlder, retryLoad: sync, send, retry: deliver, discard, notifyTyping };
 }
