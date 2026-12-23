@@ -12,7 +12,7 @@ import { api } from '@/lib/api';
 interface ReportSheetProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    type: 'publication' | 'user' | 'review';
+    type: 'publication' | 'comment' | 'user' | 'review';
     targetId: string;
 }
 

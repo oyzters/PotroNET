@@ -13,9 +13,10 @@ interface ModerationModalProps {
     onConfirm: (category: ModerationCategory, reason: string) => Promise<void>;
     contentPreview: string;
     authorName: string;
+    kind?: 'publicación' | 'comentario';
 }
 
-export function ModerationModal({ isOpen, onClose, onConfirm, contentPreview, authorName }: ModerationModalProps) {
+export function ModerationModal({ isOpen, onClose, onConfirm, contentPreview, authorName, kind = 'publicación' }: ModerationModalProps) {
     const toast = useToast();
     const [category, setCategory] = useState<ModerationCategory | ''>('');
     const [reason, setReason] = useState('');
@@ -30,7 +31,7 @@ export function ModerationModal({ isOpen, onClose, onConfirm, contentPreview, au
             setReason('');
             onClose();
         } catch (e) {
-            toast.error(e instanceof Error ? e.message : 'No se pudo retirar la publicación');
+            toast.error(e instanceof Error ? e.message : 'No se pudo retirar');
         } finally {
             setSaving(false);
         }
@@ -40,10 +41,10 @@ export function ModerationModal({ isOpen, onClose, onConfirm, contentPreview, au
         <Sheet
             open={isOpen}
             onOpenChange={open => { if (!open) onClose(); }}
-            title="Retirar publicación"
+            title={`Retirar ${kind}`}
             description={`${authorName} recibirá un aviso con el motivo.`}
             busy={saving}
-            footer={<Button variant="destructive" className="w-full" disabled={!category || saving} onClick={confirm}>{saving ? <Spinner /> : 'Retirar publicación'}</Button>}
+            footer={<Button variant="destructive" className="w-full" disabled={!category || saving} onClick={confirm}>{saving ? <Spinner /> : `Retirar ${kind}`}</Button>}
         >
             <div className="space-y-4 p-4">
                 {contentPreview && <blockquote className="line-clamp-3 rounded-lg bg-muted p-3 text-sm">{contentPreview}</blockquote>}

@@ -1,310 +1,142 @@
-import { useEffect, useState, useCallback } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { api } from '@/lib/api';
+import { useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { GraduationCapIcon, PlusIcon } from 'lucide-react';
+import { Rating, reviewCount } from '@/components/professors/Rating';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import { Link } from 'react-router-dom';
-import { ListSkeleton } from '@/components/ui/Skeleton';
-import {
-    SearchIcon, GraduationCapIcon, PlusIcon, XIcon, CheckCircleIcon
-} from 'lucide-react';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { NativeSelect } from '@/components/ui/NativeSelect';
+import { PagedList } from '@/components/ui/PagedList';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SearchField } from '@/components/ui/SearchField';
+import { Sheet } from '@/components/ui/Sheet';
+import { Spinner } from '@/components/ui/Spinner';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { useCareers, type Career } from '@/hooks/useCareers';
+import { useDebounced } from '@/hooks/useDebounced';
+import { usePagedList } from '@/hooks/usePagedList';
+import { api } from '@/lib/api';
 
-interface Career { id: string; name: string }
-interface Professor {
-    id: string; full_name: string; department: string; avg_rating: number;
-    total_reviews: number; career: Career | null; user_id?: string;
-    nickname?: string | null;
-}
-interface ProfessorsResponse {
-    professors: Professor[];
-    pagination: { page: number; limit: number; total: number; totalPages: number };
-}
-
-function getAvatarUrl(name: string) {
-    return `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(name)}&backgroundColor=f8fafc`;
-}
-
-function getRatingColor(rating: number) {
-    if (rating >= 4.5) return 'bg-emerald-500';
-    if (rating >= 3.5) return 'bg-blue-500';
-    if (rating >= 2.5) return 'bg-amber-500';
-    return 'bg-red-500';
+export interface Professor {
+    id: string;
+    full_name: string;
+    nickname: string | null;
+    department: string | null;
+    avg_rating: number;
+    total_reviews: number;
+    career: Career | null;
 }
 
 export function ProfessorsPage() {
-    const { session } = useAuth();
-    const [professors, setProfessors] = useState<Professor[]>([]);
-    const [careers, setCareers] = useState<Career[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [search, setSearch] = useState('');
+    const careers = useCareers();
+    const [params] = useSearchParams();
+    const [search, setSearch] = useState(params.get('q') ?? '');
     const [careerId, setCareerId] = useState('');
     const [sort, setSort] = useState('rating');
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
+    const [requesting, setRequesting] = useState(false);
 
-    // Request form state
-    const [showRequest, setShowRequest] = useState(false);
-    const [requestName, setRequestName] = useState('');
-    const [requestDept, setRequestDept] = useState('');
-    const [requestCareer, setRequestCareer] = useState('');
-    const [requestNickname, setRequestNickname] = useState('');
-    const [submitting, setSubmitting] = useState(false);
-    const [showSuccess, setShowSuccess] = useState(false);
-    useBodyScrollLock(showSuccess);
+    const query = new URLSearchParams({ sort, limit: '20' });
+    const term = useDebounced(search.trim());
+    if (term) query.set('search', term);
+    if (careerId) query.set('career_id', careerId);
+    const list = usePagedList<Professor>(`/professors?${query}`, 'professors');
 
-    const fetchProfessors = useCallback(async () => {
-        if (!session?.access_token) return;
-        setLoading(true);
+    return (
+        <>
+            <PageHeader title="Profesores" description="Lee reseñas anónimas antes de inscribirte y deja la tuya." />
+            <div className="space-y-3 border-b px-4 pb-4">
+                <SearchField value={search} onChange={setSearch} label="Buscar por nombre o apodo" />
+                <div className="flex gap-2">
+                    <NativeSelect aria-label="Carrera" className="flex-1" value={careerId} onChange={e => setCareerId(e.target.value)}>
+                        <option value="">Carrera</option>
+                        {careers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </NativeSelect>
+                    <NativeSelect aria-label="Orden" className="flex-1" value={sort} onChange={e => setSort(e.target.value)}>
+                        <option value="rating">Calificación</option>
+                        <option value="reviews">Reseñas</option>
+                        <option value="name">Nombre</option>
+                    </NativeSelect>
+                </div>
+            </div>
+
+            <PagedList
+                list={list}
+                label="Profesores"
+                empty={<EmptyState icon={GraduationCapIcon} title="No encontramos a nadie" description="Revisa el nombre o pide que lo agreguemos." action={<Button onClick={() => setRequesting(true)}>Pedir que lo agreguen</Button>} />}
+            >
+                {professor => (
+                    <li key={professor.id}>
+                        <Link to={`/professors/${professor.id}`} className="flex items-center gap-3 border-b px-4 py-3 transition-colors hover:bg-accent">
+                            <Avatar name={professor.full_name} />
+                            <span className="min-w-0 flex-1">
+                                <span className="block truncate font-medium">{professor.full_name}</span>
+                                <span className="block truncate text-sm text-muted-foreground">
+                                    {[professor.nickname && `«${professor.nickname}»`, professor.career?.name ?? professor.department, reviewCount(professor.total_reviews)].filter(Boolean).join(' · ')}
+                                </span>
+                            </span>
+                            <Rating value={professor.avg_rating} total={professor.total_reviews} />
+                        </Link>
+                    </li>
+                )}
+            </PagedList>
+
+            {!!list.items?.length && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-6">
+                    <p className="text-sm text-muted-foreground">¿Falta alguien en la lista?</p>
+                    <Button variant="outline" onClick={() => setRequesting(true)}><PlusIcon /> Pedir que lo agreguen</Button>
+                </div>
+            )}
+            <RequestSheet open={requesting} onOpenChange={setRequesting} careers={careers} initialName={term} key={String(requesting)} />
+        </>
+    );
+}
+
+function RequestSheet({ open, onOpenChange, careers, initialName }: { open: boolean; onOpenChange: (open: boolean) => void; careers: Career[]; initialName: string }) {
+    const { session } = useAuth();
+    const toast = useToast();
+    const [form, setForm] = useState({ professor_name: initialName, nickname: '', department: '', career_id: '' });
+    const [sending, setSending] = useState(false);
+    const set = (field: keyof typeof form) => (e: { target: { value: string } }) => setForm(prev => ({ ...prev, [field]: e.target.value }));
+
+    const submit = async (e: FormEvent) => {
+        e.preventDefault();
+        setSending(true);
         try {
-            const params = new URLSearchParams({ page: String(page), limit: '15', sort });
-            if (search) params.set('search', search);
-            if (careerId) params.set('career_id', careerId);
-            const data = await api<ProfessorsResponse>(`/professors?${params}`, { token: session.access_token });
-            setProfessors(data.professors);
-            setTotalPages(data.pagination.totalPages);
-        } catch { /* silent */ } finally { setLoading(false); }
-    }, [session?.access_token, page, search, careerId, sort]);
-
-    useEffect(() => {
-        const fetchCareers = async () => {
-            if (!session?.access_token) return;
-            try {
-                const data = await api<{ careers: Career[] }>('/careers', { token: session.access_token });
-                setCareers(data.careers);
-            } catch { /* silent */ }
-        };
-        fetchCareers();
-    }, [session?.access_token]);
-
-    useEffect(() => { fetchProfessors(); }, [fetchProfessors]);
-
-    const handleRequest = async () => {
-        if (!session?.access_token || !requestName.trim()) return;
-        setSubmitting(true);
-        try {
-            await api('/professors/requests', {
-                method: 'POST', token: session.access_token,
-                body: JSON.stringify({ professor_name: requestName, department: requestDept, career_id: requestCareer || null, nickname: requestNickname }),
-            });
-            setShowRequest(false);
-            setRequestName(''); setRequestDept(''); setRequestCareer(''); setRequestNickname('');
-            setShowSuccess(true);
-        } catch { /* silent */ } finally { setSubmitting(false); }
+            await api('/professors/requests', { method: 'POST', token: session?.access_token, body: JSON.stringify({ ...form, career_id: form.career_id || null }) });
+            toast.success('Solicitud enviada. La revisamos antes de publicar el perfil.');
+            onOpenChange(false);
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'No se pudo enviar la solicitud');
+            setSending(false);
+        }
     };
 
     return (
-        <div className="min-h-dvh pb-24 md:pb-6">
-            {/* Confirmation modal */}
-            {showSuccess && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowSuccess(false)}>
-                    <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 text-center shadow-2xl" onClick={e => e.stopPropagation()}>
-                        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
-                            <CheckCircleIcon className="h-8 w-8 text-green-500" />
-                        </div>
-                        <h3 className="text-lg font-bold">¡Solicitud enviada!</h3>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            Tu solicitud para agregar al profesor fue enviada. El equipo de PotroNET la revisará pronto.
-                        </p>
-                        <Button className="mt-6 w-full" onClick={() => setShowSuccess(false)}>
-                            Aceptar
-                        </Button>
-                    </div>
-                </div>
-            )}
-
-            <div className="px-4 md:px-8">
-                <div className="max-w-4xl mx-auto">
-                    <SectionHeader
-                        title="Profesores"
-                        subtitle="Evalúa y consulta calificaciones de profesores."
-                    >
-                        <Button
-                            onClick={() => setShowRequest(!showRequest)}
-                            variant={showRequest ? 'outline' : 'default'}
-                            size="sm"
-                            className="rounded-full px-4"
-                        >
-                            {showRequest ? <XIcon className="h-4 w-4 mr-1" /> : <PlusIcon className="h-4 w-4 mr-1" />}
-                            {showRequest ? 'Cancelar' : 'Agregar'}
-                        </Button>
-                    </SectionHeader>
-                </div>
-            </div>
-
-            {/* Request Form */}
-            {showRequest && (
-                <div className="px-4 md:px-8 pb-6">
-                    <div className="max-w-4xl mx-auto">
-                        <div className="bg-card border border-border shadow-sm rounded-2xl p-6">
-                            <h3 className="font-semibold text-lg mb-6">Solicitar agregar profesor</h3>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <Input
-                                    placeholder="Nombre del profesor *"
-                                    value={requestName}
-                                    onChange={(e) => setRequestName(e.target.value)}
-                                    className="rounded-xl bg-background border-border/50"
-                                />
-                                <Input
-                                    placeholder="Apodo (opcional, ej: El Terminator)"
-                                    value={requestNickname}
-                                    maxLength={40}
-                                    onChange={(e) => setRequestNickname(e.target.value)}
-                                    className="rounded-xl bg-background border-border/50"
-                                />
-                                <Input
-                                    placeholder="Departamento (opcional)"
-                                    value={requestDept}
-                                    onChange={(e) => setRequestDept(e.target.value)}
-                                    className="rounded-xl bg-background border-border/50"
-                                />
-                                <select
-                                    value={requestCareer}
-                                    onChange={(e) => setRequestCareer(e.target.value)}
-                                    className="w-full rounded-xl border border-border/50 bg-background px-3 py-2.5 text-sm"
-                                >
-                                    <option value="">Seleccionar carrera (opcional)</option>
-                                    {careers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                </select>
-                            </div>
-                            <div className="flex gap-3 mt-4">
-                                <Button
-                                    className="flex-1 rounded-xl"
-                                    onClick={handleRequest}
-                                    disabled={submitting || !requestName.trim()}
-                                >
-                                    {submitting ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" /> : 'Enviar Solicitud'}
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    className="rounded-xl border-border/50"
-                                    onClick={() => setShowRequest(false)}
-                                >
-                                    Cancelar
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Search and Filters */}
-            <div className="px-4 md:px-8 pb-4">
-                <div className="max-w-4xl mx-auto">
-                    <div className="flex flex-col md:flex-row gap-3">
-                        <div className="relative flex-1">
-                            <div className="relative bg-background border border-border/50 rounded-xl">
-                                <div className="flex items-center">
-                                    <div className="pl-3 pr-2">
-                                        <SearchIcon className="h-4 w-4 text-muted-foreground" />
-                                    </div>
-                                    <Input
-                                        placeholder="Buscar profesor..."
-                                        value={search}
-                                        onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                                        className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm py-2 pl-1 pr-0 w-full"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="flex gap-2">
-                            <select
-                                value={careerId}
-                                onChange={(e) => { setCareerId(e.target.value); setPage(1); }}
-                                className="flex-1 min-w-0 rounded-xl border border-border/50 bg-background px-3 py-2 text-sm"
-                            >
-                                <option value="">Todas las carreras</option>
-                                {careers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
-                            <select
-                                value={sort}
-                                onChange={(e) => { setSort(e.target.value); setPage(1); }}
-                                className="flex-1 min-w-0 rounded-xl border border-border/50 bg-background px-3 py-2 text-sm"
-                            >
-                                <option value="rating">Mejor calificación</option>
-                                <option value="reviews">Más evaluaciones</option>
-                                <option value="name">Alfabético</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Professors List */}
-            <div className="px-4 md:px-8 pb-8">
-                <div className="max-w-4xl mx-auto">
-                    {loading ? (
-                        <ListSkeleton count={8} />
-                    ) : professors.length === 0 ? (
-                        <div className="text-center py-16">
-                            <div className="inline-flex items-center justify-center w-20 h-20 bg-muted/20 rounded-full mb-6">
-                                <GraduationCapIcon className="h-10 w-10 text-muted-foreground/50" />
-                            </div>
-                            <h3 className="text-xl font-semibold mb-2">No se encontraron profesores</h3>
-                            <p className="text-muted-foreground max-w-md mx-auto">
-                                Solicita agregar un profesor al sistema para que otros puedan evaluarlo.
-                            </p>
-                        </div>
-                    ) : (
-                        <div>
-                            {professors.map((prof) => (
-                                <Link to={`/professors/${prof.id}`} key={prof.id} className="block">
-                                    <div className="flex items-center gap-3 py-4 px-1 border-b border-border/50 hover:bg-muted/50 transition-colors">
-                                        <div className="h-12 w-12 rounded-full bg-primary/10 border border-primary/20 overflow-hidden shrink-0">
-                                            <img src={getAvatarUrl(prof.full_name)} alt={prof.full_name} className="h-full w-full object-cover mix-blend-multiply" />
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                <p className="font-semibold text-sm truncate">{prof.full_name}</p>
-                                                {prof.nickname && (
-                                                    <span className="inline-flex items-center rounded-full bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                                                        {prof.nickname}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-muted-foreground truncate">
-                                                {prof.career?.name || 'General'} · {prof.department || 'Sin departamento'}
-                                            </p>
-                                            <p className="text-xs text-muted-foreground">{prof.total_reviews} reseñas</p>
-                                        </div>
-                                        <div className={`flex items-center justify-center h-10 w-10 rounded-full text-xs font-bold text-white shrink-0 ${getRatingColor(Number(prof.avg_rating || 0))}`}>
-                                            {Number(prof.avg_rating || 0).toFixed(1)}
-                                        </div>
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-                    )}
-
-                    {/* Pagination */}
-                    {totalPages > 1 && (
-                        <div className="flex justify-center gap-2 pt-6">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={page === 1}
-                                onClick={() => setPage(page - 1)}
-                                className="rounded-full border-border/50"
-                            >
-                                Anterior
-                            </Button>
-                            <span className="flex items-center text-sm text-muted-foreground px-3">{page} / {totalPages}</span>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={page === totalPages}
-                                onClick={() => setPage(page + 1)}
-                                className="rounded-full border-border/50"
-                            >
-                                Siguiente
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            </div>
-        </div>
+        <Sheet
+            open={open}
+            onOpenChange={onOpenChange}
+            title="Agregar profesor"
+            description="Revisamos cada solicitud antes de publicarla."
+            busy={sending}
+            footer={<Button type="submit" form="professor-request" className="w-full" disabled={sending || form.professor_name.trim().length < 3}>{sending ? <Spinner /> : 'Enviar solicitud'}</Button>}
+        >
+            <form id="professor-request" onSubmit={submit} className="p-4">
+                <FieldGroup className="gap-5">
+                    <Field className="gap-2"><FieldLabel htmlFor="pr-name">Nombre completo</FieldLabel><Input id="pr-name" value={form.professor_name} onChange={set('professor_name')} maxLength={120} required /></Field>
+                    <Field className="gap-2"><FieldLabel htmlFor="pr-nick">Apodo (opcional)</FieldLabel><Input id="pr-nick" value={form.nickname} onChange={set('nickname')} maxLength={40} /></Field>
+                    <Field className="gap-2"><FieldLabel htmlFor="pr-dept">Departamento (opcional)</FieldLabel><Input id="pr-dept" value={form.department} onChange={set('department')} maxLength={120} /></Field>
+                    <Field className="gap-2">
+                        <FieldLabel htmlFor="pr-career">Carrera (opcional)</FieldLabel>
+                        <NativeSelect id="pr-career" value={form.career_id} onChange={set('career_id')}>
+                            <option value="">Sin especificar</option>
+                            {careers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </NativeSelect>
+                    </Field>
+                </FieldGroup>
+            </form>
+        </Sheet>
     );
 }

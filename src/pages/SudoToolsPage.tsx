@@ -1,463 +1,179 @@
-import { useEffect, useState, useCallback } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useRole } from '@/hooks/useRole';
-import { api } from '@/lib/api';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import {
-    ShieldAlertIcon, UsersIcon, ClockIcon, BarChartIcon,
-    ExternalLinkIcon, SearchIcon, BanIcon, ShieldCheckIcon,
-    ChevronDownIcon, UserIcon, BellIcon, AlertTriangleIcon,
-} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRightIcon, ExternalLinkIcon, HistoryIcon, UsersIcon } from 'lucide-react';
+import { ActionItem } from '@/components/moderation/ActionItem';
+import type { ModerationAction } from '@/components/moderation/actions';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
+import { NativeSelect } from '@/components/ui/NativeSelect';
+import { PagedList } from '@/components/ui/PagedList';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { RoleBadge } from '@/components/ui/RoleBadge';
+import { SearchField } from '@/components/ui/SearchField';
+import { Sheet } from '@/components/ui/Sheet';
+import { Spinner } from '@/components/ui/Spinner';
+import { Tabs } from '@/components/ui/Tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { useDebounced } from '@/hooks/useDebounced';
+import { usePagedList } from '@/hooks/usePagedList';
+import { api } from '@/lib/api';
 
-interface UserProfile {
-    id: string;
-    full_name: string;
-    email: string;
-    role: string;
-    is_banned: boolean;
-    avatar_url: string;
-    reputation: number;
-}
+type Role = 'user' | 'admin' | 'sudo';
+interface Account { id: string; full_name: string; email: string; avatar_url: string | null; role: Role; is_banned: boolean; reputation: number }
 
-interface AuditAction {
-    id: string;
-    action_type: string;
-    category: string;
-    reason: string;
-    created_at: string;
-    target_user: { id: string; full_name: string } | null;
-    moderator: { id: string; full_name: string } | null;
-}
-
-const ACTION_LABELS: Record<string, string> = {
-    delete_publication: 'Pub. eliminada',
-    delete_comment: 'Com. eliminado',
-    warn_user: 'Advertencia',
-    ban_user: 'Ban',
-    unban_user: 'Desban',
-    role_change: 'Rol',
-    resolve_report: 'Reporte resuelto',
-    dismiss_report: 'Reporte descartado',
+const ROLES: Record<Role, { label: string; description: string }> = {
+    user: { label: 'Estudiante', description: 'Usa la app como cualquiera.' },
+    admin: { label: 'Moderación', description: 'Atiende reportes, retira contenido y envía advertencias.' },
+    sudo: { label: 'Administración', description: 'Todo lo anterior, más suspender cuentas y cambiar roles.' },
 };
-
-const ROLE_COLORS = {
-    user: 'bg-muted text-muted-foreground',
-    admin: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
-    sudo: 'bg-red-500/15 text-red-600 dark:text-red-400',
-};
+const TABS = [{ id: 'accounts', label: 'Cuentas' }, { id: 'log', label: 'Bitácora' }, { id: 'notice', label: 'Aviso' }] as const;
+type Tab = typeof TABS[number]['id'];
 
 export function SudoToolsPage() {
-    const { session } = useAuth();
-    const { isSudo } = useRole();
-
-    const [tab, setTab] = useState<'users' | 'audit' | 'notify'>('users');
-
-    // Users management
-    const [userSearch, setUserSearch] = useState('');
-    const [users, setUsers] = useState<UserProfile[]>([]);
-    const [usersLoading, setUsersLoading] = useState(false);
-    const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
-    const [actionLoading, setActionLoading] = useState(false);
-
-    // Audit log
-    const [auditLog, setAuditLog] = useState<AuditAction[]>([]);
-    const [auditLoading, setAuditLoading] = useState(false);
-    const [auditPage, setAuditPage] = useState(1);
-    const [auditTotalPages, setAuditTotalPages] = useState(1);
-
-    // Notifications
-    const [notifMessage, setNotifMessage] = useState('');
-    const [notifTarget, setNotifTarget] = useState<'global' | 'user'>('global');
-    const [notifUserId, setNotifUserId] = useState('');
-    const [notifSending, setNotifSending] = useState(false);
-    const [notifResult, setNotifResult] = useState<{ sent?: number; error?: string } | null>(null);
-
-    const searchUsers = useCallback(async () => {
-        if (!session?.access_token) return;
-        setUsersLoading(true);
-        try {
-            const params = new URLSearchParams({ limit: '10' });
-            if (userSearch.trim()) params.set('search', userSearch.trim());
-            const data = await api<{ users: UserProfile[] }>(`/admin/users?${params}`, { token: session.access_token });
-            setUsers(data.users || []);
-        } catch { /* silent */ } finally { setUsersLoading(false); }
-    }, [session?.access_token, userSearch]);
-
-    const fetchAudit = useCallback(async () => {
-        if (!session?.access_token || tab !== 'audit') return;
-        setAuditLoading(true);
-        try {
-            const data = await api<{ actions: AuditAction[]; pagination: { totalPages: number } }>(
-                `/moderation/log?page=${auditPage}&limit=20`,
-                { token: session.access_token }
-            );
-            setAuditLog(data.actions || []);
-            setAuditTotalPages(data.pagination.totalPages || 1);
-        } catch { /* silent */ } finally { setAuditLoading(false); }
-    }, [session?.access_token, tab, auditPage]);
-
-    useEffect(() => { searchUsers(); }, []);
-    useEffect(() => { fetchAudit(); }, [fetchAudit]);
-
-    const handleUserAction = async (userId: string, action: 'ban' | 'unban' | string, role?: string) => {
-        if (!session?.access_token) return;
-        setActionLoading(true);
-        try {
-            const body: Record<string, string> = { user_id: userId, action };
-            if (role) body.role = role;
-            await api('/admin/users', {
-                method: 'PATCH',
-                token: session.access_token,
-                body: JSON.stringify(body),
-            });
-            // Refresh user
-            setUsers(prev => prev.map(u => {
-                if (u.id !== userId) return u;
-                if (action === 'ban') return { ...u, is_banned: true };
-                if (action === 'unban') return { ...u, is_banned: false };
-                if (action === 'role' && role) return { ...u, role };
-                return u;
-            }));
-            if (selectedUser?.id === userId) {
-                setSelectedUser(prev => {
-                    if (!prev) return prev;
-                    if (action === 'ban') return { ...prev, is_banned: true };
-                    if (action === 'unban') return { ...prev, is_banned: false };
-                    if (action === 'role' && role) return { ...prev, role };
-                    return prev;
-                });
-            }
-        } catch { /* silent */ } finally { setActionLoading(false); }
-    };
-
-    const handleSendNotification = async () => {
-        if (!session?.access_token || !notifMessage.trim()) return;
-        if (notifTarget === 'user' && !notifUserId.trim()) {
-            setNotifResult({ error: 'Ingresa el User ID' });
-            return;
-        }
-        setNotifSending(true);
-        setNotifResult(null);
-        try {
-            const body: Record<string, string> = { message: notifMessage.trim(), target_type: notifTarget };
-            if (notifTarget === 'user') body.user_id = notifUserId.trim();
-            const data = await api<{ sent: number }>('/admin/notifications', {
-                method: 'POST',
-                token: session.access_token,
-                body: JSON.stringify(body),
-            });
-            setNotifResult({ sent: data.sent });
-            setNotifMessage('');
-        } catch (e: unknown) {
-            setNotifResult({ error: (e as Error).message || 'Error al enviar' });
-        } finally { setNotifSending(false); }
-    };
-
-    if (!isSudo) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-4">
-                <ShieldAlertIcon className="h-12 w-12 text-muted-foreground/30 mb-4" />
-                <h2 className="font-bold text-lg">Solo Sudo</h2>
-                <p className="text-sm text-muted-foreground">Esta sección es exclusiva para usuarios con rol Sudo.</p>
+    const [tab, setTab] = useState<Tab>('accounts');
+    return (
+        <>
+            <PageHeader title="Administración">
+                <Button variant="outline" asChild><a href="https://admin.potronet.com" target="_blank" rel="noopener noreferrer">Panel completo <ExternalLinkIcon /></a></Button>
+            </PageHeader>
+            <Tabs label="Administración" tabs={[...TABS]} value={tab} onChange={setTab} />
+            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+                {tab === 'accounts' && <Accounts />}
+                {tab === 'log' && <Log />}
+                {tab === 'notice' && <div className="p-4"><NoticeForm /></div>}
             </div>
-        );
-    }
+        </>
+    );
+}
+
+function Accounts() {
+    const { user } = useAuth();
+    const [search, setSearch] = useState('');
+    const term = useDebounced(search.trim());
+    const list = usePagedList<Account>(`/admin/users?limit=20${term ? `&search=${encodeURIComponent(term)}` : ''}`, 'users');
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const selected = list.items?.find(a => a.id === selectedId);
 
     return (
-        <div className="mx-auto max-w-2xl pb-24 space-y-5">
-            <SectionHeader title="Sudo Tools" />
+        <>
+            <div className="border-b p-4"><SearchField value={search} onChange={setSearch} label="Buscar por nombre o correo" /></div>
+            <PagedList list={list} label="Cuentas" empty={<EmptyState icon={UsersIcon} title="Nadie con ese nombre" />}>
+                {account => (
+                    <li key={account.id}>
+                        <button type="button" onClick={() => setSelectedId(account.id)} className="flex w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors hover:bg-accent">
+                            <Avatar name={account.full_name} url={account.avatar_url} />
+                            <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-2"><span className="truncate font-medium">{account.full_name}</span><RoleBadge role={account.role} />{account.is_banned && <Suspended />}</span>
+                                <span className="block truncate text-sm text-muted-foreground">{account.email}</span>
+                            </span>
+                            <ChevronRightIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+                        </button>
+                    </li>
+                )}
+            </PagedList>
+            {selected && <AccountSheet account={selected} isMe={selected.id === user?.id} onClose={() => setSelectedId(null)} onChange={change => list.update(selected.id, change)} />}
+        </>
+    );
+}
 
-            {/* PotroNET Admin badge */}
-            <a
-                href="https://admin.potronet.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 hover:bg-primary/10 transition-colors"
-            >
-                <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/15">
-                        <ShieldAlertIcon className="h-4 w-4 text-primary" />
-                    </div>
-                    <div>
-                        <p className="text-sm font-semibold">PotroNET Admin Panel</p>
-                        <p className="text-xs text-muted-foreground">Panel de administración completo</p>
-                    </div>
-                </div>
-                <ExternalLinkIcon className="h-4 w-4 text-primary" />
-            </a>
+const Suspended = () => <span className="shrink-0 rounded-md bg-destructive px-1.5 py-0.5 text-xs font-medium text-destructive-foreground">Suspendida</span>;
 
-            {/* Tabs */}
-            <div className="flex gap-1 rounded-xl bg-muted/30 p-1 overflow-x-auto">
-                {[
-                    { key: 'users' as const, label: 'Usuarios', icon: UsersIcon },
-                    { key: 'audit' as const, label: 'Audit Log', icon: ClockIcon },
-                    { key: 'notify' as const, label: 'Notificar', icon: BellIcon },
-                ].map(({ key, label, icon: Icon }) => (
-                    <button
-                        key={key}
-                        onClick={() => setTab(key)}
-                        className={`flex items-center gap-1.5 flex-1 justify-center rounded-lg py-2 text-xs font-medium transition-all whitespace-nowrap ${tab === key ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                    >
-                        <Icon className="h-3.5 w-3.5" />
-                        {label}
-                    </button>
-                ))}
-            </div>
+function AccountSheet({ account, isMe, onClose, onChange }: { account: Account; isMe: boolean; onClose: () => void; onChange: (change: Partial<Account>) => void }) {
+    const { session } = useAuth();
+    const toast = useToast();
+    const [role, setRole] = useState(account.role);
+    const [confirming, setConfirming] = useState<'role' | 'ban' | null>(null);
+    const [busy, setBusy] = useState(false);
 
-            {/* Users tab */}
-            {tab === 'users' && (
-                <div className="space-y-4">
-                    {/* Search */}
-                    <div className="relative">
-                        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <input
-                            value={userSearch}
-                            onChange={e => setUserSearch(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && searchUsers()}
-                            placeholder="Buscar por nombre o email..."
-                            className="w-full rounded-xl border border-border bg-card/50 px-10 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                        />
-                        <Button
-                            size="sm"
-                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 text-xs px-3"
-                            onClick={searchUsers}
-                        >
-                            Buscar
-                        </Button>
-                    </div>
+    const apply = async (change: { role?: Role; is_banned?: boolean }) => {
+        setBusy(true);
+        try {
+            await api('/admin/users', { method: 'PATCH', token: session?.access_token, body: JSON.stringify({ user_id: account.id, ...change }) });
+            onChange(change);
+            setConfirming(null);
+            toast.success('Cambio guardado');
+        } catch (e) {
+            toast.error(e instanceof Error ? e.message : 'No se pudo guardar');
+        } finally {
+            setBusy(false);
+        }
+    };
 
-                    {/* Users list */}
-                    {usersLoading ? (
-                        <div className="flex justify-center py-8">
-                            <div className="h-7 w-7 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-                        </div>
-                    ) : (
-                        <div className="space-y-2">
-                            {users.map(u => (
-                                <div key={u.id} className="rounded-2xl border border-border/50 bg-card/50 overflow-hidden">
-                                    <button
-                                        className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/20 transition-colors"
-                                        onClick={() => setSelectedUser(selectedUser?.id === u.id ? null : u)}
-                                    >
-                                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
-                                            {u.avatar_url
-                                                ? <img src={u.avatar_url} alt="" className="h-10 w-10 rounded-full object-cover" />
-                                                : <UserIcon className="h-5 w-5 text-primary" />}
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2">
-                                                <p className="text-sm font-semibold truncate">{u.full_name}</p>
-                                                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${ROLE_COLORS[u.role as keyof typeof ROLE_COLORS] || ROLE_COLORS.user}`}>
-                                                    {u.role}
-                                                </span>
-                                                {u.is_banned && (
-                                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-500 shrink-0">
-                                                        baneado
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-muted-foreground truncate">{u.email}</p>
-                                        </div>
-                                        <ChevronDownIcon className={`h-4 w-4 text-muted-foreground shrink-0 transition-transform ${selectedUser?.id === u.id ? 'rotate-180' : ''}`} />
-                                    </button>
-
-                                    {/* Expanded panel */}
-                                    {selectedUser?.id === u.id && (
-                                        <div className="border-t border-border/40 bg-muted/10 p-3 space-y-3">
-                                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                <BarChartIcon className="h-3 w-3" />
-                                                <span>Reputación: {u.reputation}</span>
-                                                <span className="mx-1">•</span>
-                                                <span className="font-mono text-[10px] select-all">{u.id}</span>
-                                            </div>
-
-                                            {/* Role selector */}
-                                            <div>
-                                                <p className="text-xs font-semibold text-muted-foreground mb-1.5">Cambiar rol:</p>
-                                                <div className="flex gap-2">
-                                                    {(['user', 'admin', 'sudo'] as const).map(role => (
-                                                        <button
-                                                            key={role}
-                                                            disabled={u.role === role || actionLoading}
-                                                            onClick={() => handleUserAction(u.id, 'role', role)}
-                                                            className={`flex-1 rounded-lg border py-1.5 text-xs font-medium transition-all disabled:opacity-50 ${u.role === role
-                                                                    ? 'border-primary bg-primary/10 text-primary'
-                                                                    : 'border-border hover:border-primary/40'
-                                                                }`}
-                                                        >
-                                                            {role}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-
-                                            {/* Ban/Unban */}
-                                            <div className="flex gap-2">
-                                                {u.is_banned ? (
-                                                    <Button
-                                                        size="sm"
-                                                        className="flex-1 h-8 text-xs bg-emerald-500 hover:bg-emerald-600 text-white"
-                                                        disabled={actionLoading}
-                                                        onClick={() => handleUserAction(u.id, 'unban')}
-                                                    >
-                                                        <ShieldCheckIcon className="h-3.5 w-3.5 mr-1" /> Desbanear
-                                                    </Button>
-                                                ) : (
-                                                    <Button
-                                                        variant="destructive"
-                                                        size="sm"
-                                                        className="flex-1 h-8 text-xs"
-                                                        disabled={actionLoading || u.role === 'sudo'}
-                                                        onClick={() => {
-                                                            if (confirm(`¿Banear a ${u.full_name}?`)) handleUserAction(u.id, 'ban');
-                                                        }}
-                                                    >
-                                                        <BanIcon className="h-3.5 w-3.5 mr-1" /> Banear
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-                            {users.length === 0 && !usersLoading && (
-                                <div className="rounded-2xl border border-dashed border-border py-10 text-center">
-                                    <UsersIcon className="mx-auto h-8 w-8 text-muted-foreground/30 mb-2" />
-                                    <p className="text-sm text-muted-foreground">Busca un usuario para gestionar</p>
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {/* Audit Log tab */}
-            {tab === 'audit' && (
-                <div className="space-y-3">
-                    {auditLoading ? (
-                        <div className="flex justify-center py-8">
-                            <div className="h-7 w-7 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-                        </div>
-                    ) : auditLog.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-border py-12 text-center">
-                            <ClockIcon className="mx-auto h-10 w-10 text-muted-foreground/30 mb-3" />
-                            <p className="text-sm text-muted-foreground">Sin actividad registrada</p>
-                        </div>
-                    ) : (
+    return (
+        <>
+            <Sheet open onOpenChange={open => { if (!open) onClose(); }} title={account.full_name} description={account.email}>
+                <div className="space-y-6 p-4">
+                    <div className="flex items-center gap-2"><RoleBadge role={account.role} />{account.is_banned && <Suspended />}<span className="text-sm text-muted-foreground">{account.reputation} de reputación</span><Button variant="link" size="sm" className="ml-auto" asChild><Link to={`/profile/${account.id}`}>Ver perfil</Link></Button></div>
+                    {isMe ? <p className="text-sm text-muted-foreground">Es tu cuenta. Tu rol lo cambia otra persona de administración.</p> : (
                         <>
-                            {auditLog.map(action => (
-                                <div key={action.id} className="rounded-xl border border-border/40 bg-card/30 p-3 flex items-start gap-3">
-                                    <span className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-muted text-muted-foreground shrink-0 mt-0.5">
-                                        {ACTION_LABELS[action.action_type] || action.action_type}
-                                    </span>
-                                    <div className="flex-1 min-w-0">
-                                        {action.target_user && (
-                                            <p className="text-sm font-medium truncate">{action.target_user.full_name}</p>
-                                        )}
-                                        {action.reason && (
-                                            <p className="text-xs text-muted-foreground line-clamp-1">{action.reason}</p>
-                                        )}
-                                        <div className="flex items-center gap-1.5 mt-1 text-[10px] text-muted-foreground">
-                                            <span>{action.moderator?.full_name || 'Sistema'}</span>
-                                            <span>•</span>
-                                            <span>{new Date(action.created_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</span>
-                                        </div>
-                                    </div>
+                            <Field className="gap-2">
+                                <FieldLabel htmlFor="account-role">Rol</FieldLabel>
+                                <div className="flex gap-2">
+                                    <NativeSelect id="account-role" className="flex-1" value={role} onChange={e => setRole(e.target.value as Role)}>{(Object.keys(ROLES) as Role[]).map(r => <option key={r} value={r}>{ROLES[r].label}</option>)}</NativeSelect>
+                                    <Button className="h-10" disabled={role === account.role} onClick={() => setConfirming('role')}>Cambiar</Button>
                                 </div>
-                            ))}
-                            {auditTotalPages > 1 && (
-                                <div className="flex justify-center gap-2 pt-2">
-                                    <Button variant="outline" size="sm" disabled={auditPage === 1} onClick={() => setAuditPage(p => p - 1)}>
-                                        Anterior
-                                    </Button>
-                                    <span className="flex items-center text-sm text-muted-foreground">{auditPage}/{auditTotalPages}</span>
-                                    <Button variant="outline" size="sm" disabled={auditPage === auditTotalPages} onClick={() => setAuditPage(p => p + 1)}>
-                                        Siguiente
-                                    </Button>
-                                </div>
-                            )}
+                                <FieldDescription>{ROLES[role].description}</FieldDescription>
+                            </Field>
+                            <Button variant={account.is_banned ? 'outline' : 'destructive'} onClick={() => setConfirming('ban')}>{account.is_banned ? 'Reactivar cuenta' : 'Suspender cuenta'}</Button>
+                            <div className="border-t pt-5"><NoticeForm to={account} /></div>
                         </>
                     )}
                 </div>
-            )}
+            </Sheet>
+            <ConfirmDialog open={confirming === 'role'} onOpenChange={open => { if (!open) setConfirming(null); }} title={`¿Cambiar a ${ROLES[role].label}?`} confirmLabel="Cambiar rol" destructive={false} onConfirm={() => apply({ role })} busy={busy}>
+                {account.full_name}: {ROLES[role].description}
+            </ConfirmDialog>
+            <ConfirmDialog open={confirming === 'ban'} onOpenChange={open => { if (!open) setConfirming(null); }} title={account.is_banned ? '¿Reactivar esta cuenta?' : '¿Suspender esta cuenta?'} confirmLabel={account.is_banned ? 'Reactivar' : 'Suspender'} destructive={!account.is_banned} onConfirm={() => apply({ is_banned: !account.is_banned })} busy={busy}>
+                {account.is_banned ? 'Podrá entrar otra vez y su contenido vuelve a verse.' : 'Se cierra su sesión, no podrá entrar y su contenido deja de verse. Puedes reactivarla después.'}
+            </ConfirmDialog>
+        </>
+    );
+}
 
-            {/* Notifications tab */}
-            {tab === 'notify' && (
-                <div className="space-y-4 rounded-2xl border border-border/50 bg-card/50 p-5">
-                    <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Mensaje</label>
-                        <textarea
-                            value={notifMessage}
-                            onChange={e => setNotifMessage(e.target.value)}
-                            placeholder="Escribe el mensaje para los usuarios..."
-                            rows={3}
-                            maxLength={500}
-                            className="w-full rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary resize-none"
-                        />
-                        <p className="text-xs text-muted-foreground text-right mt-0.5">{notifMessage.length}/500</p>
-                    </div>
+function Log() {
+    const list = usePagedList<ModerationAction>('/moderation/log', 'actions');
+    return <PagedList list={list} label="Bitácora" empty={<EmptyState icon={HistoryIcon} title="Sin registros" />}>{action => <ActionItem key={action.id} action={action} />}</PagedList>;
+}
 
-                    <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Destinatarios</label>
-                        <div className="flex gap-2">
-                            <button
-                                onClick={() => setNotifTarget('global')}
-                                className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${notifTarget === 'global' ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/30'
-                                    }`}
-                            >
-                                <UsersIcon className="h-4 w-4" /> Global
-                            </button>
-                            <button
-                                onClick={() => setNotifTarget('user')}
-                                className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${notifTarget === 'user' ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/30'
-                                    }`}
-                            >
-                                <UserIcon className="h-4 w-4" /> Usuario
-                            </button>
-                        </div>
-                    </div>
+/** Aviso del equipo: a una cuenta o, sin `to`, a todas. */
+function NoticeForm({ to }: { to?: Account }) {
+    const { session } = useAuth();
+    const toast = useToast();
+    const [message, setMessage] = useState('');
+    const [confirming, setConfirming] = useState(false);
+    const [sending, setSending] = useState(false);
 
-                    {notifTarget === 'user' && (
-                        <div>
-                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">User ID</label>
-                            <input
-                                type="text"
-                                value={notifUserId}
-                                onChange={e => setNotifUserId(e.target.value)}
-                                placeholder="UUID del usuario..."
-                                className="w-full rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                            />
-                        </div>
-                    )}
+    const send = async () => {
+        setSending(true);
+        try {
+            const { sent } = await api<{ sent: number }>('/admin/notifications', { method: 'POST', token: session?.access_token, body: JSON.stringify({ message: message.trim(), ...(to ? { target_type: 'user', user_id: to.id } : { target_type: 'global' }) }) });
+            toast.success(sent === 1 ? 'Aviso enviado a 1 persona' : `Aviso enviado a ${sent} personas`);
+            setMessage('');
+            setConfirming(false);
+        } catch (e) {
+            toast.error(e instanceof Error ? e.message : 'No se pudo enviar');
+        } finally {
+            setSending(false);
+        }
+    };
+    const submit = (e: FormEvent) => { e.preventDefault(); if (to) void send(); else setConfirming(true); };
 
-                    {notifResult && (
-                        <div className={`rounded-xl p-3 text-sm ${notifResult.error ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
-                            {notifResult.error ? `Error: ${notifResult.error}` : `Enviado a ${notifResult.sent} usuario(s) correctamente`}
-                        </div>
-                    )}
-
-                    <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3">
-                        <AlertTriangleIcon className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                        <p className="text-xs text-amber-600 dark:text-amber-400">
-                            Las notificaciones globales se envían a <strong>todos los usuarios activos</strong>.
-                        </p>
-                    </div>
-
-                    <Button
-                        className="w-full"
-                        disabled={notifSending || !notifMessage.trim()}
-                        onClick={handleSendNotification}
-                    >
-                        {notifSending ? (
-                            <><div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent mr-2" /> Enviando...</>
-                        ) : (
-                            <><BellIcon className="mr-2 h-4 w-4" /> Enviar Notificación</>
-                        )}
-                    </Button>
-                </div>
-            )}
-        </div>
+    return (
+        <form onSubmit={submit} className="space-y-3">
+            <Field className="gap-2">
+                <FieldLabel htmlFor="notice">{to ? 'Enviar aviso' : 'Aviso para toda la comunidad'}</FieldLabel>
+                <Textarea id="notice" value={message} onChange={e => setMessage(e.target.value)} maxLength={500} rows={4} />
+                <FieldDescription>Llega a sus notificaciones y, a quien no lo haya desactivado, por correo.</FieldDescription>
+            </Field>
+            <Button type="submit" variant={to ? 'outline' : 'default'} disabled={!message.trim() || sending}>{sending ? <Spinner /> : 'Enviar aviso'}</Button>
+            <ConfirmDialog open={confirming} onOpenChange={setConfirming} title="¿Enviar a todas las cuentas?" confirmLabel="Enviar a todas" destructive={false} onConfirm={send} busy={sending}>
+                No se puede deshacer. Se enviará: «{message.trim()}»
+            </ConfirmDialog>
+        </form>
     );
 }

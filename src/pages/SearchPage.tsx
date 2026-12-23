@@ -148,10 +148,10 @@ export function SearchPage() {
                         )} />
                     ))}
                     {current === 'tutoring' && results.tutoring.map(t => (
-                        <Row key={t.id} to={`/profile/${t.tutor.id}`} lead={<IconLead icon={BookOpenIcon} />} title={t.subject_name} subtitle={`con ${t.tutor.full_name}`} />
+                        <Row key={t.id} to={`/tutoring?q=${encodeURIComponent(t.subject_name)}`} lead={<IconLead icon={BookOpenIcon} />} title={t.subject_name} subtitle={`con ${t.tutor.full_name}`} />
                     ))}
                     {current === 'resources' && results.resources.map(r => (
-                        <Row key={r.id} to="/resources" lead={<IconLead icon={FileTextIcon} />} title={r.title} subtitle={r.subject_name} />
+                        <Row key={r.id} to={`/resources?q=${encodeURIComponent(r.title)}`} lead={<IconLead icon={FileTextIcon} />} title={r.title} subtitle={r.subject_name} />
                     ))}
                 </div>
             )}

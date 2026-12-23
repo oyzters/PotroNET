@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BanIcon, CameraIcon, EllipsisIcon, FileTextIcon, FlagIcon, MessageCircleIcon, TriangleAlertIcon, UserXIcon } from 'lucide-react';
+import { BanIcon, CameraIcon, CloudOffIcon, EllipsisIcon, FileTextIcon, FlagIcon, MessageCircleIcon, TriangleAlertIcon, UserXIcon } from 'lucide-react';
 import { Traces } from '@/components/brand/Traces';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOnPublicationCreated } from '@/contexts/ComposerContext';
@@ -20,11 +20,12 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { RoleBadge } from '@/components/ui/RoleBadge';
 import { PostSkeleton, ProfileSkeleton } from '@/components/ui/Skeleton';
 import { Spinner } from '@/components/ui/Spinner';
+import { Tabs } from '@/components/ui/Tabs';
+import { usePagedList } from '@/hooks/usePagedList';
 import { useRole } from '@/hooks/useRole';
 import { api } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
-import { cn } from '@/lib/utils';
-import type { Publication, PublicationsResponse } from '@/types/feed';
+import type { Publication } from '@/types/feed';
 import type { Profile } from '@/types/profile';
 
 const PAGE_SIZE = 10;
@@ -72,22 +73,18 @@ function ProfileView({ id }: { id: string }) {
     const fileRef = useRef<HTMLInputElement>(null);
     const panelProps = (name: OpenPanel) => ({ open: panel === name, onOpenChange: (open: boolean) => setPanel(open ? name : null) });
 
-    const loadProfile = useCallback(async () => {
+    const loadProfile = useCallback(() => {
         if (!token) return;
-        try {
-            const [{ profile: data }, follow] = await Promise.all([
-                api<{ profile: Profile }>(`/profiles/${id}`, { token }),
-                isOwn ? null : api<{ status: FollowStatus }>(`/follows/status/${id}`, { token }),
-            ]);
+        Promise.all([
+            api<{ profile: Profile }>(`/profiles/${id}`, { token }),
+            isOwn ? null : api<{ status: FollowStatus }>(`/follows/status/${id}`, { token }),
+        ]).then(([{ profile: data }, follow]) => {
             setProfile(data);
             setFollowStatus(follow?.status ?? null);
             setLoadError('');
-        } catch (e) {
-            setLoadError(e instanceof Error ? e.message : 'No se pudo cargar el perfil');
-        }
+        }).catch(e => setLoadError(e instanceof Error ? e.message : 'No se pudo cargar el perfil'));
     }, [id, isOwn, token]);
-
-    useEffect(() => { void loadProfile(); }, [loadProfile]);
+    useEffect(loadProfile, [loadProfile]);
 
     if (!profile) {
         if (!loadError) return <ProfileSkeleton />;
@@ -229,22 +226,8 @@ function ProfileView({ id }: { id: string }) {
                 </div>
             </header>
 
-            <div role="tablist" aria-label="Secciones del perfil" className="sticky top-[calc(3rem+1px+env(safe-area-inset-top))] z-30 mt-4 flex border-b bg-background md:top-0">
-                {TABS.map(({ id: tabId, label }) => (
-                    <button
-                        key={tabId}
-                        type="button"
-                        role="tab"
-                        id={`tab-${tabId}`}
-                        aria-selected={tab === tabId}
-                        aria-controls={`panel-${tabId}`}
-                        onClick={() => setTab(tabId)}
-                        className={cn('h-12 flex-1 border-b-2 text-sm transition-colors -mb-px', tab === tabId ? 'border-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground')}
-                    >
-                        {label}
-                    </button>
-                ))}
-            </div>
+            <div className="h-4" />
+            <Tabs label="Secciones del perfil" tabs={[...TABS]} value={tab} onChange={setTab} />
 
             <div role="tabpanel" id="panel-posts" aria-labelledby="tab-posts" hidden={tab !== 'posts'}>
                 <ProfilePosts userId={id} isOwn={isOwn} onTotal={setPostsTotal} />
@@ -320,60 +303,19 @@ function Stat({ to, value, label }: { to?: string; value: number | null; label: 
 }
 
 function ProfilePosts({ userId, isOwn, onTotal }: { userId: string; isOwn: boolean; onTotal: (total: number) => void }) {
-    const { session } = useAuth();
-    const token = session?.access_token;
-    const [posts, setPosts] = useState<Publication[]>([]);
-    const [page, setPage] = useState(0);
-    const [total, setTotal] = useState(0);
-    const [totalPages, setTotalPages] = useState(1);
-    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const list = usePagedList<Publication>(`/publications?user_id=${userId}&limit=${PAGE_SIZE}`, 'publications');
+    const { total, prepend } = list;
+    useEffect(() => { if (total !== null) onTotal(total); }, [total, onTotal]);
+    useOnPublicationCreated(useCallback((publication: Publication) => { if (publication.author.id === userId) prepend(publication); }, [userId, prepend]));
 
-    const load = useCallback(async (next: number) => {
-        if (!token) return;
-        setStatus('loading');
-        try {
-            const data = await api<PublicationsResponse>(`/publications?user_id=${userId}&page=${next}&limit=${PAGE_SIZE}`, { token });
-            setPosts(prev => next === 1 ? data.publications : [...prev, ...data.publications.filter(p => !prev.some(old => old.id === p.id))]);
-            setPage(next);
-            setTotal(data.pagination.total);
-            setTotalPages(data.pagination.totalPages);
-            setStatus('ready');
-        } catch {
-            setStatus('error');
-        }
-    }, [token, userId]);
-
-    useEffect(() => { void load(1); }, [load]);
-    useEffect(() => { if (page > 0) onTotal(total); }, [page, total, onTotal]);
-
-    useOnPublicationCreated(useCallback((publication: Publication) => {
-        if (publication.author.id !== userId) return;
-        setPosts(prev => [publication, ...prev]);
-        setTotal(n => n + 1);
-    }, [userId]));
-
-    const remove = useCallback((id: string) => {
-        setPosts(prev => prev.filter(p => p.id !== id));
-        setTotal(n => Math.max(n - 1, 0));
-    }, []);
-
-    if (status === 'ready' && posts.length === 0) {
-        return <EmptyState icon={FileTextIcon} title="Aún no hay publicaciones" description={isOwn ? 'Lo que publiques aparecerá aquí.' : undefined} />;
-    }
+    if (list.failed && !list.items) return <EmptyState icon={CloudOffIcon} title="No se pudo cargar" description="Revisa tu conexión." action={<Button variant="outline" onClick={list.reload}>Reintentar</Button>} />;
+    if (!list.items) return <><PostSkeleton /><PostSkeleton /></>;
+    if (list.items.length === 0) return <EmptyState icon={FileTextIcon} title="Aún no hay publicaciones" description={isOwn ? 'Lo que publiques aparecerá aquí.' : undefined} />;
 
     return (
         <>
-            {posts.map(post => <PublicationCard key={post.id} publication={post} onRemoved={remove} />)}
-            {status === 'loading' && (posts.length === 0 ? <><PostSkeleton /><PostSkeleton /></> : <div className="flex justify-center py-6 text-muted-foreground"><Spinner className="size-5" /></div>)}
-            {status === 'error' && (
-                <div role="alert" className="py-8 text-center text-sm text-muted-foreground">
-                    <p className="mb-2">No se pudieron cargar las publicaciones</p>
-                    <Button variant="outline" size="sm" onClick={() => load(page + 1)}>Reintentar</Button>
-                </div>
-            )}
-            {status === 'ready' && page < totalPages && (
-                <div className="p-4"><Button variant="outline" className="w-full" onClick={() => load(page + 1)}>Ver más publicaciones</Button></div>
-            )}
+            {list.items.map(post => <PublicationCard key={post.id} publication={post} onRemoved={list.remove} />)}
+            {list.hasMore && <div className="p-4 text-center"><Button variant="outline" onClick={list.loadMore} disabled={list.loadingMore}>{list.loadingMore ? <Spinner /> : 'Ver más'}</Button></div>}
         </>
     );
 }

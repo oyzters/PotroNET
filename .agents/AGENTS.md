@@ -1,21 +1,37 @@
-﻿# PotroNET — Agent Rules
+# PotroNET: reglas para trabajar en el front
 
-## No Emojis
-**NEVER** use emoji characters in any frontend source code — JSX, TypeScript, CSS, or UI text strings.
-Use lucide-react icons as the ONLY icon system. For status indicators use colored dots, badges, or icon components.
-The ONLY exception: emoji-picker-react in MessagesPage.tsx (user chat feature). Do not modify it.
+## Sin emojis
+Ningún emoji en código ni en textos. Los íconos son de `lucide-react`. La única excepción es `emoji-picker-react` en mensajes, porque ahí los escribe la persona.
 
-## Tech Stack
-- React 19, Vite, TypeScript
-- Tailwind CSS v4 (vars in src/index.css)
-- Framer Motion v12
-- GSAP + ScrollTrigger
-- Lucide React for ALL icons
+## Stack
+React 19, Vite 7, TypeScript, Tailwind CSS v4 (tokens en `src/index.css`), `radix-ui`, `lucide-react`.
 
-## Design System
-- Color space: oklch
-- Font: Inter Variable (wght, wdth axes)
-- Liquid Glass: .liquid-glass class from index.css
-- Neumorphism tokens: --nm-shadow, --nm-shadow-inset, --nm-shadow-sm
-- Mobile-first: primary target iPhone 390px
+## Datos
+- Todo pasa por la API con `api()` de `src/lib/api.ts`. El navegador usa Supabase solo para la sesión, el canal en vivo de mensajes y avisos, y las fotos de perfil.
+- Las listas usan `usePagedList` y `PagedList`: carga, error con «Reintentar», vacío y «Ver más» ya están resueltos.
+- Ningún `catch` vacío: si algo que la persona pidió falla, se le dice con `useToast` y la pantalla vuelve a como estaba.
 
+## Marca
+- Tres colores fijos: `cobalt` (Azul Potro), `ink` (azul noche) y `electric` (celeste). `primary` es cobalto en claro y eléctrico en oscuro.
+- `font-display` (Saira itálica) en títulos y cifras, nunca en párrafos.
+- `corner-cut` y `corner-cut-lg`: la esquina cortada del logotipo, en botones y paneles de marca.
+- `Traces`: el trazo de circuito, solo sobre paneles cobalto o tinta. Detrás de texto va atenuado (`text-cobalt-line/50`).
+- El potro va siempre sobre azul o tinta y en grande, nunca como ícono pequeño.
+
+## Superficies
+- Fondos opacos, borde de 1 px. La única sombra es `shadow-overlay`, para lo que flota: menús, hojas y avisos.
+- Nada de vidrio, desenfoques, relieves, degradados, fondos animados ni 3D.
+- Las listas van de borde a borde separadas por una línea; no se envuelve cada elemento en una tarjeta.
+- Los colores de estado salen de los tokens (`success`, `warning`, `destructive`, `info`, `like`, `rating`). No se usan colores sueltos de Tailwind; la excepción son los que cada quien elige para su horario (`scheduleTypes.ts`).
+- Movimiento: solo transiciones cortas de color, y de entrada en hojas y menús.
+
+## Piezas
+`PageHeader`, `Tabs`, `SearchField`, `NativeSelect`, `Sheet`, `ConfirmDialog`, `EmptyState`, `Avatar` y `Button` viven en `src/components/ui`. Antes de crear una nueva se revisa si una de estas sirve.
+
+## Accesibilidad y teléfono
+- Se diseña primero para 390 px. Texto mínimo de 12 px; los campos miden 16 px en el teléfono para que iOS no haga zoom.
+- Todo control tiene nombre accesible y foco visible, y se puede usar con teclado y con toque. Nada depende de arrastrar o de pasar el cursor.
+- Se revisa en claro y en oscuro.
+
+## Textos
+Español de México, de tú, frases cortas. El botón dice lo que hace. Los errores dicen qué pasó y qué hacer.

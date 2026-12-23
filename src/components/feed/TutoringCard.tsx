@@ -14,7 +14,7 @@ export function TutoringCard({ offers }: { offers: FeedTutoringOffer[] }) {
             <ul className="space-y-1">
                 {offers.slice(0, 3).map(offer => (
                     <li key={offer.id}>
-                        <Link to="/tutoring" className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent">
+                        <Link to={`/tutoring?q=${encodeURIComponent(offer.subject_name)}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent">
                             <Avatar name={offer.tutor.full_name} url={offer.tutor.avatar_url} />
                             <span className="min-w-0">
                                 <span className="block truncate font-medium">{offer.subject_name}</span>

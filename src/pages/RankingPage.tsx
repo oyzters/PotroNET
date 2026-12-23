@@ -1,287 +1,127 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { GraduationCapIcon, TrophyIcon } from 'lucide-react';
+import { Traces } from '@/components/brand/Traces';
+import { Rating, reviewCount } from '@/components/professors/Rating';
+import { Avatar } from '@/components/ui/Avatar';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { NativeSelect } from '@/components/ui/NativeSelect';
+import { PagedList } from '@/components/ui/PagedList';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
 import { useAuth } from '@/contexts/AuthContext';
-import { api } from '@/lib/api';
-import { Button } from '@/components/ui/button';
-import { UserIcon, TrophyIcon, UsersIcon, StarIcon } from 'lucide-react';
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
-import { ListSkeleton } from '@/components/ui/Skeleton';
+import { useCareers } from '@/hooks/useCareers';
+import { usePagedList } from '@/hooks/usePagedList';
+import { cn } from '@/lib/utils';
+import type { Professor } from './ProfessorsPage';
 
-interface RankingUser {
+interface RankedUser {
     id: string;
     full_name: string;
-    avatar_url: string;
-    reputation: number;
-    friends_count: number;
-    followers_count: number;
-    following_count: number;
-    semester: number;
-    career_id: string | null;
+    avatar_url: string | null;
     career_name: string | null;
     popularity_score: number;
 }
 
-interface RankedProfessor {
-    id: string;
-    full_name: string;
-    avg_rating: number;
-    total_reviews: number;
-    career?: { id: string; name: string } | null;
-}
-
-interface Career { id: string; name: string }
-
-type Tab = 'users' | 'professors';
-
-function AvatarCircle({ url, name, size }: { url: string; name: string; size: string }) {
-    return (
-        <div className={`rounded-full overflow-hidden bg-primary/10 flex items-center justify-center ${size}`}>
-            {url
-                ? <img src={url} alt={name} className="h-full w-full object-cover" />
-                : <UserIcon className="h-5 w-5 text-primary" />}
-        </div>
-    );
-}
-
-function PodiumCard({ user, rank, isMe }: { user: RankingUser; rank: number; isMe: boolean }) {
-    const styles: Record<number, { border: string; bg: string; avatar: string; badge: string; badgeBg: string; label: string }> = {
-        1: { border: 'border-amber-400', bg: 'bg-gradient-to-b from-amber-500/10 to-transparent', avatar: 'h-20 w-20', badge: 'text-amber-600', badgeBg: 'bg-amber-100', label: 'Oro' },
-        2: { border: 'border-gray-300', bg: 'bg-gradient-to-b from-gray-300/10 to-transparent', avatar: 'h-16 w-16', badge: 'text-gray-500', badgeBg: 'bg-gray-100', label: 'Plata' },
-        3: { border: 'border-amber-700/50', bg: 'bg-gradient-to-b from-amber-800/10 to-transparent', avatar: 'h-16 w-16', badge: 'text-amber-700', badgeBg: 'bg-amber-50', label: 'Bronce' },
-    };
-    const s = styles[rank];
-
-    return (
-        <Link
-            to={`/profile/${user.id}`}
-            className={`flex flex-col items-center gap-1 rounded-2xl border-2 ${s.border} ${s.bg} p-3 transition-transform hover:scale-[1.02] ${rank === 1 ? '-mt-4' : 'mt-2'}`}
-        >
-            {rank === 1 && <TrophyIcon className="h-5 w-5 text-amber-500 mb-0.5" />}
-            <div className={`relative ${rank === 1 ? 'rounded-full p-[2px] bg-gradient-to-br from-amber-300 to-amber-600' : ''}`}>
-                <AvatarCircle url={user.avatar_url} name={user.full_name} size={s.avatar} />
-            </div>
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${s.badgeBg} ${s.badge}`}>#{rank} {s.label}</span>
-            <p className={`text-[12px] font-bold truncate max-w-[90px] text-center ${isMe ? 'text-primary' : ''}`}>
-                {user.full_name.split(' ').slice(0, 2).join(' ')}
-                {isMe && <span className="text-[10px] text-primary ml-1">(Tú)</span>}
-            </p>
-            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                <span className="flex items-center gap-0.5"><UsersIcon className="h-3 w-3" />{user.followers_count}</span>
-                <span className="flex items-center gap-0.5 text-amber-500"><StarIcon className="h-3 w-3" />{user.reputation}</span>
-            </div>
-        </Link>
-    );
-}
+const TABS = [{ id: 'users', label: 'Estudiantes' }, { id: 'professors', label: 'Profesores' }] as const;
+type Tab = typeof TABS[number]['id'];
 
 export function RankingPage() {
-    const { session, user } = useAuth();
     const [tab, setTab] = useState<Tab>('users');
+    return (
+        <>
+            <PageHeader title="Ranking" description="Cuentan tu reputación, tus amigos y tus seguidores." />
+            <Tabs label="Ranking" tabs={[...TABS]} value={tab} onChange={setTab} />
+            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+                {tab === 'users' ? <Students /> : <Professors />}
+            </div>
+        </>
+    );
+}
 
-    // Users tab state
-    const [rankings, setRankings] = useState<RankingUser[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [careers, setCareers] = useState<Career[]>([]);
-    const [selectedCareer, setSelectedCareer] = useState<string>('all');
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-
-    // Professors tab state
-    const [professors, setProfessors] = useState<RankedProfessor[]>([]);
-    const [loadingProfs, setLoadingProfs] = useState(false);
-
-    useEffect(() => {
-        if (!session?.access_token) return;
-        api<{ careers: Career[] }>('/careers', { token: session.access_token })
-            .then(d => setCareers(d.careers))
-            .catch(() => {});
-    }, [session?.access_token]);
-
-    useEffect(() => {
-        if (!session?.access_token || tab !== 'users') return;
-        setLoading(true);
-        const params = new URLSearchParams({ page: String(page), limit: '20' });
-        if (selectedCareer !== 'all') params.set('career_id', selectedCareer);
-
-        api<{ rankings: RankingUser[]; pagination: { totalPages: number } }>(
-            `/rankings?${params}`, { token: session.access_token }
-        )
-            .then(d => {
-                setRankings(d.rankings);
-                setTotalPages(d.pagination.totalPages);
-            })
-            .catch(e => { if (import.meta.env.DEV) console.error('Rankings fetch error:', e); })
-            .finally(() => setLoading(false));
-    }, [session?.access_token, page, selectedCareer, tab]);
-
-    useEffect(() => {
-        if (!session?.access_token || tab !== 'professors') return;
-        setLoadingProfs(true);
-        api<{ professors: RankedProfessor[] }>('/professors?sort=rating&limit=20', { token: session.access_token })
-            .then(d => setProfessors(d.professors))
-            .catch(e => { if (import.meta.env.DEV) console.error('Professors fetch error:', e); })
-            .finally(() => setLoadingProfs(false));
-    }, [session?.access_token, tab]);
-
-    const handleCareerChange = (value: string) => {
-        setSelectedCareer(value);
-        setPage(1);
-    };
-
-    const top3 = rankings.slice(0, 3);
-    const rest = rankings.slice(3);
+function Students() {
+    const { user } = useAuth();
+    const careers = useCareers();
+    const [careerId, setCareerId] = useState('');
+    const list = usePagedList<RankedUser>(`/rankings?limit=20${careerId ? `&career_id=${careerId}` : ''}`, 'rankings');
+    const podium = list.items?.slice(0, 3) ?? [];
 
     return (
-        <div className="space-y-4 pb-20">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-xl font-black flex items-center gap-2">
-                        <TrophyIcon className="h-5 w-5 text-amber-500" />
-                        Ranking
-                    </h1>
-                    <p className="text-xs text-muted-foreground mt-0.5">Los más populares de PotroNET</p>
-                </div>
+        <>
+            <div className="border-b p-4">
+                <NativeSelect aria-label="Carrera" value={careerId} onChange={e => setCareerId(e.target.value)}>
+                    <option value="">Todas las carreras</option>
+                    {careers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </NativeSelect>
             </div>
+            {podium.length === 3 && !list.failed && <Podium users={podium} me={user?.id} />}
+            <PagedList list={list} label="Estudiantes" empty={<EmptyState icon={TrophyIcon} title="Nadie en esta carrera todavía" description="Publica y comenta para ser quien abra la lista." />}>
+                {(person, i) => podium.length === 3 && i < 3 ? null : (
+                    <li key={person.id}>
+                        <Link to={`/profile/${person.id}`} className={cn('flex items-center gap-3 border-b px-4 py-3 transition-colors hover:bg-accent', person.id === user?.id && 'bg-tint')}>
+                            <span className="w-8 shrink-0 font-display text-xl tabular-nums text-muted-foreground">{i + 1}</span>
+                            <Avatar name={person.full_name} url={person.avatar_url} />
+                            <span className="min-w-0 flex-1">
+                                <span className="block truncate font-medium">{person.full_name}{person.id === user?.id && ' (tú)'}</span>
+                                {person.career_name && <span className="block truncate text-sm text-muted-foreground">{person.career_name}</span>}
+                            </span>
+                            <span className="font-display text-lg tabular-nums">{person.popularity_score}<span className="sr-only"> puntos</span></span>
+                        </Link>
+                    </li>
+                )}
+            </PagedList>
+        </>
+    );
+}
 
-            {/* Tabs */}
-            <div className="flex gap-1 rounded-xl bg-muted/50 p-1">
-                <button
-                    onClick={() => setTab('users')}
-                    className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-colors ${tab === 'users' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                    Usuarios
-                </button>
-                <button
-                    onClick={() => setTab('professors')}
-                    className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-colors ${tab === 'professors' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                    Mejores Profesores
-                </button>
-            </div>
+/* Alto de cada escalón, en el orden en que se ven: segundo, primero y tercero */
+const STEPS = [
+    { place: 1, step: 'h-20' },
+    { place: 0, step: 'h-28' },
+    { place: 2, step: 'h-14' },
+];
 
-            {tab === 'users' && (
-                <>
-                    {/* Career filter */}
-                    <Select value={selectedCareer} onValueChange={handleCareerChange}>
-                        <SelectTrigger className="h-9 text-xs">
-                            <SelectValue placeholder="Todas las carreras" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas las carreras</SelectItem>
-                            {careers.map(c => (
-                                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+function Podium({ users, me }: { users: RankedUser[]; me?: string }) {
+    return (
+        <section aria-label="Primeros tres lugares" className="relative overflow-hidden bg-cobalt px-4 pt-6 text-white">
+            <Traces seed="podio" height={260} className="text-cobalt-line/60" />
+            <ol className="relative grid grid-cols-3 items-end gap-2">
+                {STEPS.map(({ place, step }) => {
+                    const person = users[place];
+                    return (
+                        <li key={person.id} className="min-w-0">
+                            <Link to={`/profile/${person.id}`} className="group flex flex-col items-center text-center">
+                                <Avatar name={person.full_name} url={person.avatar_url} size="lg" className={cn(place === 0 && 'size-20 ring-4 ring-electric')} />
+                                <span className="mt-2 w-full truncate font-semibold group-hover:underline">{person.id === me ? 'Tú' : person.full_name.split(' ')[0]}</span>
+                                <span className="text-sm text-white/85">{person.popularity_score} puntos</span>
+                                <span className={cn('corner-cut-lg mt-3 flex w-full items-start justify-center rounded-b-none pt-2 font-display text-4xl', step, place === 0 ? 'bg-electric text-ink' : 'bg-ink text-white')}>
+                                    <span className="sr-only">Lugar </span>{place + 1}
+                                </span>
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ol>
+        </section>
+    );
+}
 
-                    {loading ? (
-                        <ListSkeleton count={8} />
-                    ) : rankings.length === 0 ? (
-                        <div className="py-16 text-center text-sm text-muted-foreground">No hay usuarios en este ranking.</div>
-                    ) : (
-                        <>
-                            {/* Podium — top 3 */}
-                            {page === 1 && top3.length > 0 && (
-                                <div className="flex items-end justify-center gap-2 pt-4 pb-2">
-                                    {/* #2 left */}
-                                    {top3[1] && <PodiumCard user={top3[1]} rank={2} isMe={top3[1].id === user?.id} />}
-                                    {/* #1 center */}
-                                    {top3[0] && <PodiumCard user={top3[0]} rank={1} isMe={top3[0].id === user?.id} />}
-                                    {/* #3 right */}
-                                    {top3[2] && <PodiumCard user={top3[2]} rank={3} isMe={top3[2].id === user?.id} />}
-                                </div>
-                            )}
-
-                            {/* Rest of list */}
-                            <div className="space-y-2">
-                                {(page === 1 ? rest : rankings).map((u, idx) => {
-                                    const rank = page === 1 ? idx + 4 : (page - 1) * 20 + idx + 1;
-                                    const isMe = u.id === user?.id;
-
-                                    return (
-                                        <Link
-                                            key={u.id}
-                                            to={`/profile/${u.id}`}
-                                            className={`flex items-center gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50 ${isMe ? 'border-primary/30 bg-primary/5' : 'border-border'}`}
-                                        >
-                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-muted-foreground">
-                                                {rank}
-                                            </div>
-                                            <AvatarCircle url={u.avatar_url} name={u.full_name} size="h-10 w-10" />
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold truncate">
-                                                    {u.full_name}
-                                                    {isMe && <span className="ml-1.5 text-[10px] text-primary font-bold">(Tú)</span>}
-                                                </p>
-                                                <p className="text-[11px] text-muted-foreground truncate">{u.career_name || 'Sin carrera'}</p>
-                                            </div>
-                                            <div className="flex items-center gap-3 shrink-0 text-[11px] text-muted-foreground">
-                                                <span className="flex items-center gap-0.5" title="Seguidores">
-                                                    <UsersIcon className="h-3 w-3" />
-                                                    {u.followers_count}
-                                                </span>
-                                                <span className="flex items-center gap-0.5 text-amber-500" title="Reputación">
-                                                    <StarIcon className="h-3 w-3" />
-                                                    {u.reputation}
-                                                </span>
-                                            </div>
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                        </>
-                    )}
-
-                    {/* Pagination */}
-                    {totalPages > 1 && (
-                        <div className="flex justify-center gap-2 pt-4">
-                            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Anterior</Button>
-                            <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>Siguiente</Button>
-                        </div>
-                    )}
-                </>
+function Professors() {
+    const list = usePagedList<Professor>('/professors?sort=rating&rated=1&limit=20', 'professors');
+    return (
+        <PagedList list={list} label="Profesores" empty={<EmptyState icon={GraduationCapIcon} title="Aún no hay reseñas" />}>
+            {(professor, i) => (
+                <li key={professor.id}>
+                    <Link to={`/professors/${professor.id}`} className="flex items-center gap-3 border-b px-4 py-3 transition-colors hover:bg-accent">
+                        <span className="w-8 shrink-0 font-display text-xl tabular-nums text-muted-foreground">{i + 1}</span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{professor.full_name}</span>
+                            <span className="block truncate text-sm text-muted-foreground">{[professor.career?.name, reviewCount(professor.total_reviews)].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        <Rating value={professor.avg_rating} total={professor.total_reviews} />
+                    </Link>
+                </li>
             )}
-
-            {tab === 'professors' && (
-                <>
-                    {loadingProfs ? (
-                        <ListSkeleton count={8} />
-                    ) : professors.length === 0 ? (
-                        <div className="py-16 text-center text-sm text-muted-foreground">No hay profesores calificados aún.</div>
-                    ) : (
-                        <div className="space-y-2">
-                            {professors.map((p, idx) => (
-                                <Link
-                                    key={p.id}
-                                    to={`/professors/${p.id}`}
-                                    className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-muted/50"
-                                >
-                                    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${idx === 0 ? 'text-amber-500' : idx === 1 ? 'text-gray-400' : idx === 2 ? 'text-amber-700' : 'text-muted-foreground'}`}>
-                                        {idx < 3 ? <TrophyIcon className="h-5 w-5" /> : idx + 1}
-                                    </div>
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 font-bold text-sm">
-                                        {p.avg_rating > 0 ? p.avg_rating.toFixed(1) : '?'}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold truncate">{p.full_name}</p>
-                                        <p className="text-[11px] text-muted-foreground truncate">
-                                            {p.total_reviews > 0 ? `${p.total_reviews} reseñas` : 'Sin reseñas'}
-                                            {p.career && ` · ${p.career.name}`}
-                                        </p>
-                                    </div>
-                                    <div className="flex items-center gap-0.5 shrink-0">
-                                        {Array.from({ length: 5 }).map((_, i) => (
-                                            <StarIcon key={i} className={`h-3.5 w-3.5 ${i < Math.round(p.avg_rating) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/20'}`} />
-                                        ))}
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-                    )}
-                </>
-            )}
-        </div>
+        </PagedList>
     );
 }

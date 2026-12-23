@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type Ref } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageCircleIcon, SendIcon, Trash2Icon } from 'lucide-react';
+import { FlagIcon, MessageCircleIcon, SendIcon, Trash2Icon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Avatar } from '@/components/ui/Avatar';
@@ -12,6 +12,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { api } from '@/lib/api';
 import { fullDate, timeAgo } from '@/lib/time';
 import type { PublicationComment } from '@/types/feed';
+import { ReportSheet } from './ReportSheet';
 
 const MAX_LENGTH = 500;
 
@@ -107,6 +108,7 @@ function CommentForm({ state: { text, setText, sending, submit }, inputRef }: { 
 
 function CommentList({ state: { comments, status, hasMore, loadNext, remove }, publicationAuthorId }: { state: CommentsState; publicationAuthorId: string }) {
     const { user } = useAuth();
+    const [reported, setReported] = useState<string | null>(null);
     return (
         <div className="min-h-48 px-4 py-2">
             {comments.map(comment => (
@@ -121,6 +123,11 @@ function CommentList({ state: { comments, status, hasMore, loadNext, remove }, p
                         </p>
                         <p className="whitespace-pre-wrap break-words">{comment.content}</p>
                     </div>
+                    {comment.author.id !== user?.id && (
+                        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => setReported(comment.id)} aria-label={`Reportar comentario de ${comment.author.full_name}`}>
+                            <FlagIcon />
+                        </Button>
+                    )}
                     {(comment.author.id === user?.id || publicationAuthorId === user?.id) && (
                         <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => remove(comment)} aria-label={`Eliminar comentario de ${comment.author.full_name}`}>
                             <Trash2Icon />
@@ -142,6 +149,7 @@ function CommentList({ state: { comments, status, hasMore, loadNext, remove }, p
             {status === 'ready' && hasMore && (
                 <Button variant="ghost" size="sm" className="w-full" onClick={() => loadNext()}>Ver más comentarios</Button>
             )}
+            <ReportSheet open={!!reported} onOpenChange={open => { if (!open) setReported(null); }} type="comment" targetId={reported ?? ''} />
         </div>
     );
 }

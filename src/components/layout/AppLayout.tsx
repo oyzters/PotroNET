@@ -8,9 +8,9 @@ import { RightPanel } from './RightPanel';
 import { Sidebar } from './Sidebar';
 
 /* Pantallas que necesitan todo el ancho: mapas y tablas */
-const WIDE = ['/messages', '/roadmap', '/moderation', '/sudo-tools'];
+const WIDE = ['/messages', '/roadmap'];
 /* Pantallas cuyas filas llegan de borde a borde */
-const FLUSH = ['/feed', '/post', '/profile', '/search', '/notifications', '/messages'];
+const FLUSH = ['/feed', '/post', '/profile', '/search', '/notifications', '/messages', '/professors', '/tutoring', '/resources', '/friends', '/rankings', '/moderation', '/sudo-tools'];
 
 const matches = (paths: string[], pathname: string) => paths.some(p => pathname === p || pathname.startsWith(`${p}/`));
 

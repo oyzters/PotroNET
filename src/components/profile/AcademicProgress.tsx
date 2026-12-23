@@ -3,23 +3,14 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { api } from '@/lib/api';
+import { SUBJECT_STATUS, visibleStatuses, type Subject, type SubjectStatus } from '@/lib/academics';
 import { cn } from '@/lib/utils';
 
-interface Subject { id: string; name: string; semester: number }
-type Status = 'APROBADA' | 'CURSANDO' | 'REPROBADA' | 'NO_CURSADA';
-
-const STATUS: Record<Status, { label: string; color: string }> = {
-    APROBADA: { label: 'Aprobadas', color: 'bg-success' },
-    CURSANDO: { label: 'Cursando', color: 'bg-warning' },
-    REPROBADA: { label: 'Reprobadas', color: 'bg-destructive' },
-    NO_CURSADA: { label: 'Sin cursar', color: 'bg-input' },
-};
-
 export function AcademicProgress({ userId, careerId }: { userId: string; careerId: string }) {
-    const { session } = useAuth();
+    const { session, user } = useAuth();
     const token = session?.access_token;
     const [subjects, setSubjects] = useState<Subject[] | null>(null);
-    const [statuses, setStatuses] = useState<Record<string, Status>>({});
+    const [statuses, setStatuses] = useState<Record<string, SubjectStatus>>({});
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
@@ -27,7 +18,7 @@ export function AcademicProgress({ userId, careerId }: { userId: string; careerI
         let active = true;
         Promise.all([
             api<{ subjects: Subject[] }>(`/subjects?career_id=${careerId}`, { token }),
-            api<{ user_subjects: { subject_id: string; status: Status }[] }>(`/subjects/user?user_id=${userId}`, { token }),
+            api<{ user_subjects: { subject_id: string; status: SubjectStatus }[] }>(`/subjects/user?user_id=${userId}`, { token }),
         ]).then(([catalog, progress]) => {
             if (!active) return;
             setSubjects(catalog.subjects);
@@ -41,7 +32,7 @@ export function AcademicProgress({ userId, careerId }: { userId: string; careerI
     if (subjects.length === 0) return <p className="text-sm text-muted-foreground">Esta carrera aún no tiene materias registradas.</p>;
 
     const statusOf = (id: string) => statuses[id] ?? 'NO_CURSADA';
-    const count = (status: Status) => subjects.filter(s => statusOf(s.id) === status).length;
+    const count = (status: SubjectStatus) => subjects.filter(s => statusOf(s.id) === status).length;
     const semesters = [...new Set(subjects.map(s => s.semester))].sort((a, b) => a - b);
     const percent = Math.round((count('APROBADA') / subjects.length) * 100);
 
@@ -51,12 +42,12 @@ export function AcademicProgress({ userId, careerId }: { userId: string; careerI
                 <h2 className="font-semibold">Avance académico</h2>
                 <Link to={`/roadmap/${userId}`} className="text-sm font-medium text-primary hover:underline">Ver mapa curricular</Link>
             </div>
-            <p><span className="text-3xl font-bold tabular-nums">{percent}%</span> <span className="text-sm text-muted-foreground">{count('APROBADA')} de {subjects.length} materias aprobadas</span></p>
+            <p><span className="font-display text-4xl tabular-nums">{percent}%</span> <span className="text-sm text-muted-foreground">{count('APROBADA')} de {subjects.length} materias aprobadas</span></p>
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                {(Object.keys(STATUS) as Status[]).map(status => (
+                {visibleStatuses(userId === user?.id).map(status => (
                     <li key={status} className="flex items-center gap-1.5">
-                        <span className={cn('size-2.5 rounded-sm', STATUS[status].color)} aria-hidden="true" />
-                        {STATUS[status].label}: {count(status)}
+                        <span className={cn('size-2.5 rounded-sm', SUBJECT_STATUS[status].color)} aria-hidden="true" />
+                        {SUBJECT_STATUS[status].plural}: {count(status)}
                     </li>
                 ))}
             </ul>
@@ -66,7 +57,7 @@ export function AcademicProgress({ userId, careerId }: { userId: string; careerI
                         <span className="w-24 shrink-0 text-sm text-muted-foreground">Semestre {semester}</span>
                         <span className="flex flex-1 gap-1">
                             {subjects.filter(s => s.semester === semester).map(subject => (
-                                <span key={subject.id} title={subject.name} className={cn('h-3 flex-1 rounded-sm', STATUS[statusOf(subject.id)].color)} />
+                                <span key={subject.id} title={subject.name} className={cn('h-3 flex-1 rounded-sm', SUBJECT_STATUS[statusOf(subject.id)].color)} />
                             ))}
                         </span>
                     </li>

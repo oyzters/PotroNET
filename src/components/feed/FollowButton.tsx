@@ -4,33 +4,33 @@ import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 
-/** Seguir desde una lista. Para dejar de seguir se entra al perfil. */
-export function FollowButton({ userId, name }: { userId: string; name: string }) {
+/** Seguir y dejar de seguir desde una lista. */
+export function FollowButton({ userId, name, initial = false }: { userId: string; name: string; initial?: boolean }) {
     const { session } = useAuth();
     const toast = useToast();
-    const [state, setState] = useState<'idle' | 'saving' | 'following'>('idle');
+    const [following, setFollowing] = useState(initial);
+    const [saving, setSaving] = useState(false);
 
-    const follow = async () => {
-        if (!session?.access_token) return;
-        setState('saving');
+    const toggle = async () => {
+        const token = session?.access_token;
+        const next = !following;
+        setFollowing(next);
+        setSaving(true);
         try {
-            await api('/follows', { method: 'POST', token: session.access_token, body: JSON.stringify({ following_id: userId }) });
-            setState('following');
+            await (next
+                ? api('/follows', { method: 'POST', token, body: JSON.stringify({ following_id: userId }) })
+                : api(`/follows/${userId}`, { method: 'DELETE', token }));
         } catch (e) {
-            setState('idle');
-            toast.error(e instanceof Error ? e.message : 'No se pudo seguir a esta persona');
+            setFollowing(!next);
+            toast.error(e instanceof Error ? e.message : 'No se pudo guardar. Inténtalo de nuevo.');
+        } finally {
+            setSaving(false);
         }
     };
 
     return (
-        <Button
-            size="sm"
-            variant={state === 'following' ? 'outline' : 'default'}
-            disabled={state !== 'idle'}
-            onClick={follow}
-            aria-label={state === 'following' ? `Ya sigues a ${name}` : `Seguir a ${name}`}
-        >
-            {state === 'following' ? 'Siguiendo' : 'Seguir'}
+        <Button size="sm" variant={following ? 'outline' : 'default'} disabled={saving} onClick={toggle} aria-label={following ? `Dejar de seguir a ${name}` : `Seguir a ${name}`}>
+            {following ? 'Siguiendo' : 'Seguir'}
         </Button>
     );
 }
