@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             provider: 'google',
             options: {
                 queryParams: { hd: 'potros.itson.edu.mx' },
-                redirectTo: window.location.origin + '/feed',
+                redirectTo: window.location.origin + '/login',
             },
         });
         if (error) throw error;

@@ -4,6 +4,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import type { StoryUser, TextMention, TextOverlay } from '@/hooks/useStories';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { fold } from '@/lib/text';
 
 const MAX_LENGTH = 200;
 const COLORS = [
@@ -15,8 +16,6 @@ const COLORS = [
     { value: '#60a5fa', name: 'Azul' },
     { value: '#fb923c', name: 'Naranja' },
 ];
-
-const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 interface StoryTextEditorProps {
     initial: TextOverlay | null;

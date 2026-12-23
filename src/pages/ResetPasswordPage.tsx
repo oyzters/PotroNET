@@ -1,151 +1,63 @@
-import { useState, useEffect, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
-import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { AuthLayout } from '@/components/auth/AuthLayout';
+import { FormError, PasswordField } from '@/components/auth/fields';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { CheckCircleIcon, ShieldIcon } from 'lucide-react';
+import { FieldGroup } from '@/components/ui/field';
+import { Spinner } from '@/components/ui/Spinner';
+import { useEmailToken } from '@/hooks/useEmailToken';
+import { isValidPassword } from '@/lib/password';
+import { supabase } from '@/lib/supabase';
 
 export function ResetPasswordPage() {
-    const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
+    const link = useEmailToken('recovery');
     const [password, setPassword] = useState('');
-    const [confirm, setConfirm] = useState('');
     const [loading, setLoading] = useState(false);
-    const [verifying, setVerifying] = useState(true);
     const [error, setError] = useState('');
     const [done, setDone] = useState(false);
-    const [sessionError, setSessionError] = useState('');
 
-    useEffect(() => {
-        const token = searchParams.get('token');
-        if (!token) {
-            setSessionError('Enlace inválido o expirado. Solicita uno nuevo.');
-            setVerifying(false);
-            return;
-        }
-
-        supabase.auth.verifyOtp({ token_hash: token, type: 'recovery' })
-            .then(({ error }) => {
-                if (error) {
-                    setSessionError('El enlace expiró o ya fue utilizado. Solicita uno nuevo.');
-                }
-            })
-            .finally(() => setVerifying(false));
-    }, [searchParams]);
-
-    const handleSubmit = async (e: FormEvent) => {
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
+        if (!isValidPassword(password)) return setError('Tu contraseña todavía no cumple las tres reglas.');
         setError('');
-
-        if (password.length < 6) {
-            setError('La contraseña debe tener al menos 6 caracteres');
-            return;
-        }
-        if (password !== confirm) {
-            setError('Las contraseñas no coinciden');
-            return;
-        }
-
         setLoading(true);
         const { error: updateError } = await supabase.auth.updateUser({ password });
-        setLoading(false);
-
         if (updateError) {
-            setError(updateError.message);
-            return;
+            setError(updateError.code === 'same_password' ? 'Es la misma contraseña que ya tenías. Elige otra.' : 'No se pudo guardar. Pide un enlace nuevo e intenta otra vez.');
+        } else {
+            // Cierra también las sesiones de otros dispositivos: quizá la cambia porque alguien más entró
+            await supabase.auth.signOut({ scope: 'global' });
+            setDone(true);
         }
-
-        await supabase.auth.signOut();
-        setDone(true);
+        setLoading(false);
     };
 
+    if (done) {
+        return (
+            <AuthLayout title="Contraseña cambiada" description="Cerramos tus sesiones en todos los dispositivos. Entra con la nueva.">
+                <Button asChild size="lg" className="w-full"><Link to="/login">Entrar</Link></Button>
+            </AuthLayout>
+        );
+    }
+    if (link === 'loading') {
+        return <AuthLayout title="Revisando tu enlace"><Spinner className="size-6" label="Revisando" /></AuthLayout>;
+    }
+    if (link === 'invalid') {
+        return (
+            <AuthLayout title="Este enlace ya no sirve" description="Venció o ya se usó. Pide otro y ábrelo antes de una hora.">
+                <Button asChild size="lg" className="w-full"><Link to="/forgot-password">Pedir otro enlace</Link></Button>
+            </AuthLayout>
+        );
+    }
     return (
-        <div className="flex min-h-dvh flex-col bg-background">
-            <div className="pointer-events-none fixed inset-0 -z-10">
-                <div className="absolute left-1/4 top-0 h-[500px] w-[500px] rounded-full bg-primary/8 blur-3xl" />
-            </div>
-
-            <div className="flex items-center justify-end p-4">
-                <ThemeToggle />
-            </div>
-
-            <div className="flex flex-1 items-center justify-center p-4">
-                <Card className="w-full max-w-md">
-                    <CardHeader className="text-center">
-                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/25">
-                            <ShieldIcon className="h-6 w-6 text-primary-foreground" />
-                        </div>
-                        <CardTitle className="text-2xl">Nueva contraseña</CardTitle>
-                        <CardDescription>Elige una contraseña segura para tu cuenta</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {verifying ? (
-                            <div className="flex justify-center py-8">
-                                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-                            </div>
-                        ) : sessionError ? (
-                            <div className="flex flex-col items-center gap-4 py-4 text-center">
-                                <p className="text-sm text-destructive">{sessionError}</p>
-                                <Link to="/forgot-password">
-                                    <Button variant="outline">Solicitar nuevo enlace</Button>
-                                </Link>
-                            </div>
-                        ) : done ? (
-                            <div className="flex flex-col items-center gap-4 py-4 text-center">
-                                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
-                                    <CheckCircleIcon className="h-8 w-8 text-green-500" />
-                                </div>
-                                <div>
-                                    <p className="font-semibold text-foreground">Contraseña actualizada</p>
-                                    <p className="mt-1 text-sm text-muted-foreground">Ya puedes iniciar sesión con tu nueva contraseña.</p>
-                                </div>
-                                <Button onClick={() => navigate('/login')}>Iniciar Sesión</Button>
-                            </div>
-                        ) : (
-                            <form onSubmit={handleSubmit}>
-                                <FieldGroup>
-                                    {error && (
-                                        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                                            {error}
-                                        </div>
-                                    )}
-                                    <Field>
-                                        <FieldLabel htmlFor="new-password">Nueva contraseña</FieldLabel>
-                                        <Input
-                                            id="new-password"
-                                            type="password"
-                                            placeholder="Mínimo 6 caracteres"
-                                            value={password}
-                                            onChange={(e) => setPassword(e.target.value)}
-                                            required
-                                            minLength={6}
-                                        />
-                                    </Field>
-                                    <Field>
-                                        <FieldLabel htmlFor="confirm-password">Confirmar contraseña</FieldLabel>
-                                        <Input
-                                            id="confirm-password"
-                                            type="password"
-                                            placeholder="Repite tu contraseña"
-                                            value={confirm}
-                                            onChange={(e) => setConfirm(e.target.value)}
-                                            required
-                                        />
-                                    </Field>
-                                    <Button type="submit" className="w-full" disabled={loading}>
-                                        {loading ? (
-                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
-                                        ) : 'Guardar nueva contraseña'}
-                                    </Button>
-                                </FieldGroup>
-                            </form>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
+        <AuthLayout title="Elige tu contraseña nueva">
+            <form onSubmit={submit}>
+                <FieldGroup className="gap-5">
+                    <FormError>{error}</FormError>
+                    <PasswordField value={password} onChange={setPassword} label="Contraseña nueva" isNew />
+                    <Button type="submit" size="lg" disabled={loading || !password}>{loading ? <Spinner label="Guardando" /> : 'Guardar contraseña'}</Button>
+                </FieldGroup>
+            </form>
+        </AuthLayout>
     );
 }
