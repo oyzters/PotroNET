@@ -1,9 +1,10 @@
 import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    BanIcon, CopyIcon, EllipsisIcon, FlagIcon, HeartIcon, LinkIcon, MessageCircleIcon, PencilIcon, Trash2Icon, TriangleAlertIcon,
+    BanIcon, CopyIcon, EllipsisIcon, FlagIcon, HeartIcon, LinkIcon, MessageCircleIcon, PencilIcon, SendIcon, Trash2Icon, TriangleAlertIcon,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { announceRemoval } from '@/contexts/ComposerContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { ModerationCategory } from '@/components/moderation/categories';
@@ -16,20 +17,26 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { RoleBadge } from '@/components/ui/RoleBadge';
+import { useLike } from '@/hooks/useLike';
 import { useRole } from '@/hooks/useRole';
+import { useShare } from '@/hooks/useShare';
 import { api } from '@/lib/api';
 import { splitHashtags } from '@/lib/hashtags';
+import { mediaOf } from '@/lib/publication';
 import { fullDate, timeAgo } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import type { Publication } from '@/types/feed';
 import { CommentsSheet, InlineComments } from './Comments';
 import { EditPublicationSheet } from './EditPublicationSheet';
+import { LikeBurst } from './LikeBurst';
 import { LikersSheet } from './LikersSheet';
 import { MediaGallery } from './MediaGallery';
 import { ReportSheet } from './ReportSheet';
 
+/* Un pie de foto más largo que esto se recorta */
+const CAPTION_LENGTH = 120;
 const EDIT_WINDOW_MS = 60 * 60 * 1000;
-const ACTION = 'flex h-9 min-w-9 items-center gap-1.5 rounded-full px-2 text-sm tabular-nums text-muted-foreground transition-colors';
+const ACTION = 'flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold tabular-nums transition-colors';
 
 type OpenPanel = 'comments' | 'likers' | 'edit' | 'delete' | 'report' | 'moderate' | 'warn' | 'ban' | null;
 
@@ -55,35 +62,16 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
     const [busy, setBusy] = useState(false);
     const [content, setContent] = useState(publication.content);
     const [edited, setEdited] = useState(!!publication.is_edited);
-    const [liked, setLiked] = useState(!!publication.user_liked);
-    const [likes, setLikes] = useState(publication.likes_count);
     const [comments, setComments] = useState(publication.comments_count ?? 0);
-    const [liking, setLiking] = useState(false);
+    const [expanded, setExpanded] = useState(false);
+    const { liked, likes, toggle: toggleLike, like, burst } = useLike(publication);
+    const share = useShare();
 
-    const media = publication.media?.length
-        ? publication.media
-        : publication.image_url ? [{ type: 'image' as const, url: publication.image_url }] : [];
+    const media = mediaOf(publication);
     const parts = splitHashtags(content);
     const written = new Set(parts.flatMap(part => part.tag ?? []));
     const extraTags = publication.tags.filter(tag => !written.has(tag));
     const panelProps = (name: OpenPanel) => ({ open: panel === name, onOpenChange: (open: boolean) => setPanel(open ? name : null) });
-
-    const toggleLike = async () => {
-        if (!token || liking) return;
-        const next = !liked;
-        setLiking(true);
-        setLiked(next);
-        setLikes(n => n + (next ? 1 : -1));
-        try {
-            await api(`/publications/${publication.id}/likes`, { method: 'POST', token });
-        } catch {
-            setLiked(!next);
-            setLikes(n => n + (next ? -1 : 1));
-            toast.error('No se pudo guardar tu me gusta');
-        } finally {
-            setLiking(false);
-        }
-    };
 
     const copyText = async () => {
         try {
@@ -110,6 +98,7 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
             await api(`/publications/${publication.id}`, { method: 'DELETE', token });
             setPanel(null);
             toast.success('Publicación eliminada');
+            announceRemoval(publication.id);
             onRemoved?.(publication.id);
         } catch (e) {
             toast.error(e instanceof Error ? e.message : 'No se pudo eliminar la publicación');
@@ -121,6 +110,7 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
     const moderate = async (category: ModerationCategory, reason: string) => {
         await api(`/moderation/publications/${publication.id}/remove`, { method: 'POST', token, body: JSON.stringify({ category, reason }) });
         toast.success('Publicación retirada');
+        announceRemoval(publication.id);
         onRemoved?.(publication.id);
     };
 
@@ -148,86 +138,102 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
         onCountChange: (delta: number) => setComments(n => Math.max(n + delta, 0)),
     };
 
+    const clipped = media.length > 0 && !standalone && !expanded && content.length > CAPTION_LENGTH;
+    const text = (content || extraTags.length > 0) && (
+        <div className="px-4">
+            {content && (
+                <p className={cn('whitespace-pre-wrap break-words', clipped && 'line-clamp-2')}>
+                    {media.length > 0 && <Link to={`/profile/${author.id}`} className="mr-1.5 font-semibold hover:underline">{author.full_name}</Link>}
+                    {parts.map((part, i) => part.tag
+                        ? <Link key={i} to={`/search?q=${encodeURIComponent(`#${part.tag}`)}`} className="text-primary hover:underline">{part.text}</Link>
+                        : part.text)}
+                </p>
+            )}
+            {clipped && <button type="button" onClick={() => setExpanded(true)} className="text-muted-foreground hover:underline">Ver más</button>}
+            {extraTags.length > 0 && (
+                <p className="flex flex-wrap gap-x-2">
+                    {extraTags.map(tag => (
+                        <Link key={tag} to={`/search?q=${encodeURIComponent(`#${tag}`)}`} className="text-primary hover:underline">#{tag}</Link>
+                    ))}
+                </p>
+            )}
+        </div>
+    );
+
     return (
         <>
-        <article className="flex gap-3 border-b px-4 pb-2 pt-4">
-            <Link to={`/profile/${author.id}`} tabIndex={-1} aria-hidden="true" className="h-fit">
-                <Avatar name={author.full_name} url={author.avatar_url} />
-            </Link>
-
-            <div className="min-w-0 flex-1">
-                <header className="flex items-start gap-2">
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+        <article className="border-b pb-3">
+            <header className="flex items-center gap-3 px-4 py-2.5">
+                <Link to={`/profile/${author.id}`} tabIndex={-1} aria-hidden="true">
+                    <Avatar name={author.full_name} url={author.avatar_url} />
+                </Link>
+                <div className="min-w-0 flex-1 leading-tight">
+                    <div className="flex items-center gap-2">
                         <Link to={`/profile/${author.id}`} className="truncate font-semibold hover:underline">{author.full_name}</Link>
                         <RoleBadge role={author.role} />
-                        <span className="text-sm text-muted-foreground">
-                            <Link to={`/post/${publication.id}`} className="hover:underline"><time dateTime={publication.created_at} title={fullDate(publication.created_at)}>{timeAgo(publication.created_at)}</time></Link>
-                            {edited && ' (editado)'}
-                        </span>
                     </div>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" className="-mr-2 -mt-1 text-muted-foreground" aria-label="Opciones de la publicación">
-                                <EllipsisIcon />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56">
-                            {content && <DropdownMenuItem onSelect={copyText}><CopyIcon /> Copiar texto</DropdownMenuItem>}
-                            <DropdownMenuItem onSelect={copyLink}><LinkIcon /> Copiar enlace</DropdownMenuItem>
-                            {isOwner ? (
-                                <>
-                                    {Date.now() - new Date(publication.created_at).getTime() < EDIT_WINDOW_MS && (
-                                        <DropdownMenuItem onSelect={() => setPanel('edit')}><PencilIcon /> Editar</DropdownMenuItem>
-                                    )}
-                                    <DropdownMenuItem variant="destructive" onSelect={() => setPanel('delete')}><Trash2Icon /> Eliminar</DropdownMenuItem>
-                                </>
-                            ) : (
-                                <DropdownMenuItem onSelect={() => setPanel('report')}><FlagIcon /> Reportar</DropdownMenuItem>
-                            )}
-                            {!isOwner && isModerator && (
-                                <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onSelect={() => setPanel('warn')}><TriangleAlertIcon /> Advertir a la persona</DropdownMenuItem>
-                                    <DropdownMenuItem variant="destructive" onSelect={() => setPanel('moderate')}><Trash2Icon /> Retirar publicación</DropdownMenuItem>
-                                    {canBan && <DropdownMenuItem variant="destructive" onSelect={() => setPanel('ban')}><BanIcon /> Suspender cuenta</DropdownMenuItem>}
-                                </>
-                            )}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </header>
-
-                {content && (
-                    <p className="whitespace-pre-wrap break-words">
-                        {parts.map((part, i) => part.tag
-                            ? <Link key={i} to={`/search?q=${encodeURIComponent(`#${part.tag}`)}`} className="text-primary hover:underline">{part.text}</Link>
-                            : part.text)}
+                    <p className="text-sm text-muted-foreground">
+                        <Link to={`/post/${publication.id}`} className="hover:underline"><time dateTime={publication.created_at} title={fullDate(publication.created_at)}>{timeAgo(publication.created_at)}</time></Link>
+                        {edited && ' (editado)'}
                     </p>
-                )}
-                {extraTags.length > 0 && (
-                    <p className="flex flex-wrap gap-x-2">
-                        {extraTags.map(tag => (
-                            <Link key={tag} to={`/search?q=${encodeURIComponent(`#${tag}`)}`} className="text-primary hover:underline">#{tag}</Link>
-                        ))}
-                    </p>
-                )}
-                {media.length > 0 && <MediaGallery items={media} authorName={author.full_name} />}
+                </div>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" className="-mr-2" aria-label="Opciones de la publicación">
+                            <EllipsisIcon />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                        {content && <DropdownMenuItem onSelect={copyText}><CopyIcon /> Copiar texto</DropdownMenuItem>}
+                        <DropdownMenuItem onSelect={copyLink}><LinkIcon /> Copiar enlace</DropdownMenuItem>
+                        {isOwner ? (
+                            <>
+                                {Date.now() - new Date(publication.created_at).getTime() < EDIT_WINDOW_MS && (
+                                    <DropdownMenuItem onSelect={() => setPanel('edit')}><PencilIcon /> Editar</DropdownMenuItem>
+                                )}
+                                <DropdownMenuItem variant="destructive" onSelect={() => setPanel('delete')}><Trash2Icon /> Eliminar</DropdownMenuItem>
+                            </>
+                        ) : (
+                            <DropdownMenuItem onSelect={() => setPanel('report')}><FlagIcon /> Reportar</DropdownMenuItem>
+                        )}
+                        {!isOwner && isModerator && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => setPanel('warn')}><TriangleAlertIcon /> Advertir a la persona</DropdownMenuItem>
+                                <DropdownMenuItem variant="destructive" onSelect={() => setPanel('moderate')}><Trash2Icon /> Retirar publicación</DropdownMenuItem>
+                                {canBan && <DropdownMenuItem variant="destructive" onSelect={() => setPanel('ban')}><BanIcon /> Suspender cuenta</DropdownMenuItem>}
+                            </>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </header>
 
-                <footer className="-ml-2 mt-1 flex items-center gap-2">
-                    <button type="button" onClick={toggleLike} aria-pressed={liked} aria-label={liked ? 'Quitar me gusta' : 'Me gusta'} className={cn(ACTION, liked ? 'text-like' : 'hover:text-like')}>
-                        <HeartIcon className={cn('size-5', liked && 'fill-current')} aria-hidden="true" />
-                        {!isOwner && likes > 0 && likes}
-                    </button>
-                    {isOwner && likes > 0 && (
-                        settings?.show_likes_to_owner !== false
-                            ? <button type="button" onClick={() => setPanel('likers')} className="-ml-3 h-9 text-sm tabular-nums text-muted-foreground hover:underline" aria-label={`Ver a quién le gusta: ${likes}`}>{likes}</button>
-                            : <span className="-ml-3 text-sm tabular-nums text-muted-foreground">{likes}</span>
-                    )}
-                    <button type="button" onClick={() => standalone ? commentRef.current?.focus() : setPanel('comments')} aria-label={`Comentarios: ${comments}`} className={cn(ACTION, 'hover:text-foreground')}>
-                        <MessageCircleIcon className="size-5" aria-hidden="true" />
-                        {comments > 0 && comments}
-                    </button>
-                </footer>
-            </div>
+            {media.length > 0 ? (
+                <div className="relative">
+                    <MediaGallery items={media} authorName={author.full_name} publicationId={publication.id} onLike={like} />
+                    <LikeBurst show={burst} />
+                </div>
+            ) : text}
+
+            <footer className="flex items-center px-2">
+                <button type="button" onClick={toggleLike} aria-pressed={liked} aria-label={liked ? 'Quitar me gusta' : 'Me gusta'} className={cn(ACTION, liked ? 'text-like' : 'hover:text-like')}>
+                    <HeartIcon className={cn('size-6', liked && 'fill-current')} aria-hidden="true" />
+                    {!isOwner && likes > 0 && <span className="text-foreground">{likes}</span>}
+                </button>
+                {isOwner && likes > 0 && (
+                    settings?.show_likes_to_owner !== false
+                        ? <button type="button" onClick={() => setPanel('likers')} className="-ml-2 h-11 min-w-8 text-sm font-semibold tabular-nums hover:underline" aria-label={`Ver a quién le gusta: ${likes}`}>{likes}</button>
+                        : <span className="-ml-1 mr-2 text-sm font-semibold tabular-nums">{likes}</span>
+                )}
+                <button type="button" onClick={() => standalone ? commentRef.current?.focus() : setPanel('comments')} aria-label={`Comentarios: ${comments}`} className={cn(ACTION, 'hover:text-primary')}>
+                    <MessageCircleIcon className="size-6" aria-hidden="true" />
+                    {comments > 0 && comments}
+                </button>
+                <button type="button" onClick={() => share(`/post/${publication.id}`)} aria-label="Compartir" className={cn(ACTION, 'hover:text-primary')}>
+                    <SendIcon className="size-6" aria-hidden="true" />
+                </button>
+            </footer>
+            {media.length > 0 && text}
 
             {!standalone && <CommentsSheet {...panelProps('comments')} {...comment} />}
             {isOwner ? (

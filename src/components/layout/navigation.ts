@@ -1,6 +1,6 @@
 import {
-    BellIcon, BookOpenIcon, FileTextIcon, GraduationCapIcon, HouseIcon, MapIcon, MessageCircleIcon,
-    SearchIcon, SettingsIcon, ShieldAlertIcon, ShieldIcon, TrophyIcon, UsersIcon, type LucideIcon,
+    BookOpenIcon, ClapperboardIcon, FileTextIcon, GraduationCapIcon, HeartIcon, HouseIcon, MapIcon,
+    SearchIcon, SendIcon, SettingsIcon, ShieldAlertIcon, ShieldIcon, TrophyIcon, UsersIcon, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -13,9 +13,10 @@ export interface NavItem {
 /** Única lista de secciones: la usan el menú lateral y el menú móvil. */
 export const PRIMARY_NAV: NavItem[] = [
     { to: '/feed', icon: HouseIcon, label: 'Inicio' },
+    { to: '/reels', icon: ClapperboardIcon, label: 'Reels' },
+    { to: '/messages', icon: SendIcon, label: 'Mensajes', badge: 'messages' },
     { to: '/search', icon: SearchIcon, label: 'Explorar' },
-    { to: '/notifications', icon: BellIcon, label: 'Notificaciones', badge: 'notifications' },
-    { to: '/messages', icon: MessageCircleIcon, label: 'Mensajes', badge: 'messages' },
+    { to: '/notifications', icon: HeartIcon, label: 'Notificaciones', badge: 'notifications' },
 ];
 
 export const CAMPUS_NAV: NavItem[] = [

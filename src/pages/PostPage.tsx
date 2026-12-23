@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftIcon, FileXIcon } from 'lucide-react';
+import { Dialog } from 'radix-ui';
 import { PublicationCard } from '@/components/feed/PublicationCard';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -12,6 +13,27 @@ import type { Publication } from '@/types/feed';
 export function PostPage() {
     const { id } = useParams();
     return <Post key={id} id={id!} />;
+}
+
+/** La publicación encima de otra pantalla: completa en el teléfono, ventana en escritorio. */
+export function PostOverlay() {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    return (
+        <Dialog.Root open onOpenChange={() => navigate(-1)}>
+            <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-[44] bg-overlay" />
+                <Dialog.Content
+                    aria-describedby={undefined}
+                    onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
+                    className="fixed inset-0 z-[45] overflow-y-auto overscroll-contain bg-background outline-none md:inset-auto md:left-1/2 md:top-1/2 md:h-[92dvh] md:w-[600px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:border md:shadow-overlay"
+                >
+                    <Dialog.Title className="sr-only">Publicación</Dialog.Title>
+                    <Post key={id} id={id!} />
+                </Dialog.Content>
+            </Dialog.Portal>
+        </Dialog.Root>
+    );
 }
 
 function Post({ id }: { id: string }) {
@@ -32,9 +54,11 @@ function Post({ id }: { id: string }) {
 
     return (
         <>
-            <div className="flex h-14 items-center gap-1 border-b px-2">
-                <Button variant="ghost" size="icon" className="size-11" onClick={goBack} aria-label="Volver"><ArrowLeftIcon className="size-5" /></Button>
-                <h1 className="font-display text-xl">Publicación</h1>
+            <div className="pt-safe sticky top-0 z-20 border-b bg-background">
+                <div className="flex h-14 items-center gap-1 px-2">
+                    <Button variant="ghost" size="icon" className="size-11" onClick={goBack} aria-label="Volver"><ArrowLeftIcon className="size-5" /></Button>
+                    <h1 className="font-display text-xl">Publicación</h1>
+                </div>
             </div>
             {publication && <PublicationCard publication={publication} onRemoved={goBack} standalone />}
             {!publication && !problem && <PostSkeleton withImage />}

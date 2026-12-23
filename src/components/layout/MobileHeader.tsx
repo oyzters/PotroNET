@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { BellIcon, LogOutIcon, MenuIcon } from 'lucide-react';
+import { HeartIcon, LogOutIcon, MenuIcon, PlusIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useComposer } from '@/contexts/ComposerContext';
 import { useUnread } from '@/contexts/UnreadContext';
 import { useRole } from '@/hooks/useRole';
 import { Wordmark } from '@/components/brand/Wordmark';
@@ -13,6 +14,7 @@ import { CAMPUS_NAV, SETTINGS_NAV, staffNav } from './navigation';
 export function MobileHeader() {
     const { signOut } = useAuth();
     const { isModerator, isSudo } = useRole();
+    const { openComposer } = useComposer();
     const { notifications } = useUnread();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
@@ -21,17 +23,20 @@ export function MobileHeader() {
 
     return (
         <header className="pt-safe sticky top-0 z-40 border-b bg-background md:hidden">
-            <div className="flex h-12 items-center justify-between px-2">
-                <Link to="/feed" className="flex h-11 items-center px-2" aria-label="PotroNET, ir al inicio">
+            <div className="relative flex h-12 items-center justify-between px-2">
+                <button type="button" onClick={openComposer} aria-label="Crear" className="flex size-11 items-center justify-center rounded-full">
+                    <PlusIcon className="size-7" strokeWidth={1.8} aria-hidden="true" />
+                </button>
+                <Link to="/feed" className="absolute left-1/2 flex h-11 -translate-x-1/2 items-center px-2" aria-label="PotroNET, ir al inicio">
                     <Wordmark className="h-[22px]" />
                 </Link>
                 <div className="flex">
                     <Link to="/notifications" aria-label="Notificaciones" className="relative flex size-11 items-center justify-center rounded-full">
-                        <BellIcon className="size-[22px]" aria-hidden="true" />
+                        <HeartIcon className="size-6" aria-hidden="true" />
                         <CountBadge count={notifications} label="notificaciones sin leer" className="absolute right-0.5 top-0.5" />
                     </Link>
                     <button type="button" onClick={() => setMenuOpen(true)} aria-label="Abrir menú" className="flex size-11 items-center justify-center rounded-full">
-                        <MenuIcon className="size-[22px]" aria-hidden="true" />
+                        <MenuIcon className="size-6" aria-hidden="true" />
                     </button>
                 </div>
             </div>

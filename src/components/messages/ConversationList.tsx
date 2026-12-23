@@ -30,7 +30,7 @@ export function ConversationList({ conversations, failed, onRetry, onCompose }: 
 
     return (
         <>
-            <header className="flex h-16 shrink-0 items-center justify-between px-4">
+            <header className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
                 <h1 className="font-display text-2xl">{inRequests ? 'Solicitudes' : 'Mensajes'}</h1>
                 {inRequests
                     ? <Button variant="ghost" size="sm" onClick={() => setShowRequests(false)}>Volver</Button>

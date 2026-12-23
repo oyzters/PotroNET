@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { EllipsisIcon, LogOutIcon, PenLineIcon, UserIcon } from 'lucide-react';
+import { EllipsisIcon, LogOutIcon, PlusIcon, UserIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useComposer } from '@/contexts/ComposerContext';
 import { useUnread } from '@/contexts/UnreadContext';
@@ -50,15 +50,16 @@ export function Sidebar() {
 
             <nav aria-label="Principal" className="scrollbar-hide -mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 py-0.5">
                 {PRIMARY_NAV.map(renderItem)}
+                {profile && renderItem({ to: `/profile/${profile.id}`, icon: UserIcon, label: 'Perfil' })}
                 <div className="my-2 shrink-0 border-t" />
                 {CAMPUS_NAV.map(renderItem)}
                 <div className="my-2 shrink-0 border-t" />
                 {[...staffNav(isModerator, isSudo), SETTINGS_NAV].map(renderItem)}
             </nav>
 
-            <Button onClick={openComposer} className="mt-3 h-10 max-xl:w-10 max-xl:px-0" title="Publicar">
-                <PenLineIcon aria-hidden="true" />
-                <span className="max-xl:sr-only">Publicar</span>
+            <Button onClick={openComposer} className="mt-3 h-10 max-xl:w-10 max-xl:px-0" title="Crear">
+                <PlusIcon aria-hidden="true" />
+                <span className="max-xl:sr-only">Crear</span>
             </Button>
 
             {profile && (

@@ -15,6 +15,7 @@ import { StoryViewersSheet } from './StoryViewersSheet';
 
 const IMAGE_MS = 6000;
 const HOLD_MS = 200;
+const SWIPE_PX = 60;
 const ICON_BUTTON = 'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-50';
 
 interface StoryViewerProps {
@@ -52,6 +53,7 @@ export function StoryViewer({ groups, startUserId, onClose, onViewed, onChange, 
     const barRef = useRef<HTMLDivElement>(null);
     const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const heldRef = useRef(false);
+    const pressRef = useRef({ x: 0, y: 0 });
     const elapsedRef = useRef(0);
 
     const loaded = loadedId === story?.id;
@@ -110,8 +112,16 @@ export function StoryViewer({ groups, startUserId, onClose, onViewed, onChange, 
     if (!group || !story) return null;
     const firstName = group.user.full_name.split(' ')[0];
 
-    const press = () => {
+    const goToPerson = (step: 1 | -1) => {
+        elapsedRef.current = 0;
+        setReply('');
+        if (groups[position.group + step]) setPosition({ group: position.group + step, story: 0 });
+        else if (step === 1) onClose();
+    };
+
+    const press = (e: PointerEvent<HTMLDivElement>) => {
         heldRef.current = false;
+        pressRef.current = { x: e.clientX, y: e.clientY };
         holdTimer.current = setTimeout(() => { heldRef.current = true; setHolding(true); }, HOLD_MS);
     };
     const release = () => {
@@ -120,6 +130,11 @@ export function StoryViewer({ groups, startUserId, onClose, onViewed, onChange, 
     };
     const tap = (e: PointerEvent<HTMLDivElement>) => {
         release();
+        // Deslizar hacia abajo cierra; hacia los lados cambia de persona
+        const dx = e.clientX - pressRef.current.x;
+        const dy = e.clientY - pressRef.current.y;
+        if (dy > SWIPE_PX && dy > Math.abs(dx)) return onClose();
+        if (Math.abs(dx) > SWIPE_PX) return goToPerson(dx < 0 ? 1 : -1);
         if (heldRef.current) return;
         const { left, width } = e.currentTarget.getBoundingClientRect();
         go(e.clientX - left < width / 3 ? -1 : 1);
@@ -217,8 +232,8 @@ export function StoryViewer({ groups, startUserId, onClose, onViewed, onChange, 
                             </div>
                         ))}
 
-                        {/* Toca para avanzar o regresar; mantén presionado para pausar */}
-                        <div aria-hidden="true" className="absolute inset-0 touch-manipulation" onPointerDown={press} onPointerUp={tap} onPointerCancel={release} onPointerLeave={release} onContextMenu={e => e.preventDefault()} />
+                        {/* Toca para avanzar o regresar, mantén presionado para pausar, desliza para cerrar o cambiar de persona */}
+                        <div aria-hidden="true" className="absolute inset-0 touch-none" onPointerDown={press} onPointerUp={tap} onPointerCancel={release} onPointerLeave={release} onContextMenu={e => e.preventDefault()} />
 
                         <header className="pointer-events-none absolute inset-x-0 top-0 bg-black/45 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
                             <div className="flex gap-1" aria-hidden="true">

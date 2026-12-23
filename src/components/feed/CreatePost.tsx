@@ -20,9 +20,11 @@ interface CreatePostProps {
     onCreated?: () => void;
     onBusyChange?: (busy: boolean) => void;
     autoFocus?: boolean;
+    /** Lo que ya se eligió en la galería. */
+    initialFiles?: File[];
 }
 
-export function CreatePost({ onCreated, onBusyChange, autoFocus }: CreatePostProps) {
+export function CreatePost({ onCreated, onBusyChange, autoFocus, initialFiles }: CreatePostProps) {
     const { session, profile } = useAuth();
     const inputRef = useRef<HTMLInputElement>(null);
     const [content, setContent] = useState('');
@@ -36,6 +38,13 @@ export function CreatePost({ onCreated, onBusyChange, autoFocus }: CreatePostPro
         noKeyboard: true,
         disabled: submitting,
     });
+
+    const seeded = useRef(false);
+    useEffect(() => {
+        if (seeded.current || !initialFiles?.length) return;
+        seeded.current = true;
+        addFiles(initialFiles);
+    }, [initialFiles, addFiles]);
 
     useEffect(() => { onBusyChange?.(submitting); }, [submitting, onBusyChange]);
 
@@ -74,7 +83,7 @@ export function CreatePost({ onCreated, onBusyChange, autoFocus }: CreatePostPro
                     value={content}
                     onChange={e => setContent(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }}
-                    placeholder="¿Qué quieres compartir?"
+                    placeholder={files.length > 0 ? 'Escribe un pie de foto' : '¿Qué quieres compartir?'}
                     aria-label="Texto de la publicación"
                     maxLength={MAX_LENGTH}
                     rows={2}

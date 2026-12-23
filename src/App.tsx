@@ -9,6 +9,7 @@ import { UnreadProvider } from '@/contexts/UnreadContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Spinner } from '@/components/ui/Spinner';
 import { useRole } from '@/hooks/useRole';
+import { backgroundOf } from '@/lib/overlay';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { FeedPage } from '@/pages/FeedPage';
@@ -19,6 +20,9 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 }
 const RegisterPage = page(() => import('@/pages/RegisterPage'), 'RegisterPage');
 const PostPage = page(() => import('@/pages/PostPage'), 'PostPage');
+const PostOverlay = page(() => import('@/pages/PostPage'), 'PostOverlay');
+const ReelsPage = page(() => import('@/pages/ReelsPage'), 'ReelsPage');
+const ReelsOverlay = page(() => import('@/pages/ReelsPage'), 'ReelsOverlay');
 const ProfilePage = page(() => import('@/pages/ProfilePage'), 'ProfilePage');
 const TermsPage = page(() => import('@/pages/TermsPage'), 'TermsPage');
 const PrivacyPage = page(() => import('@/pages/PrivacyPage'), 'PrivacyPage');
@@ -42,13 +46,16 @@ const ModerationPage = page(() => import('@/pages/ModerationPage'), 'ModerationP
 const SudoToolsPage = page(() => import('@/pages/SudoToolsPage'), 'SudoToolsPage');
 
 function ScrollToTop() {
-    const { pathname } = useLocation();
+    const location = useLocation();
+    const { pathname } = location;
+    const overlay = !!backgroundOf(location);
     const navigationType = useNavigationType();
 
     // Al volver atrás el navegador conserva la posición; solo se sube al entrar a algo nuevo.
+    // Lo que se abre encima no mueve la pantalla de abajo.
     useEffect(() => {
-        if (navigationType !== 'POP') window.scrollTo(0, 0);
-    }, [pathname, navigationType]);
+        if (navigationType !== 'POP' && !overlay) window.scrollTo(0, 0);
+    }, [pathname, navigationType, overlay]);
 
     return null;
 }
@@ -87,9 +94,12 @@ function RequireRole({ role, children }: { role: 'moderator' | 'sudo'; children:
 }
 
 function AppRoutes() {
+    const location = useLocation();
+    const background = backgroundOf(location);
     return (
+        <>
         <Suspense fallback={<FullScreenSpinner />}>
-            <Routes>
+            <Routes location={background ?? location}>
                 <Route element={<RequireGuest />}>
                     <Route path="/" element={<LandingPage />} />
                     <Route path="/login" element={<LoginPage />} />
@@ -110,6 +120,7 @@ function AppRoutes() {
                         <Route path="/post/:id" element={<PostPage />} />
                         <Route path="/feed" element={<FeedPage />} />
                         <Route path="/profile/:id" element={<ProfilePage />} />
+                        <Route path="/reels" element={<ReelsPage />} />
                         <Route path="/search" element={<SearchPage />} />
                         <Route path="/professors" element={<ProfessorsPage />} />
                         <Route path="/professors/:id" element={<ProfessorDetailPage />} />
@@ -130,6 +141,18 @@ function AppRoutes() {
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
         </Suspense>
+        {/* Aparte, para que cargarla no esconda la pantalla de abajo */}
+        {background && (
+            <Suspense fallback={null}>
+                <Routes>
+                    <Route element={<RequireSession />}>
+                        <Route path="/post/:id" element={<PostOverlay />} />
+                        <Route path="/reels" element={<ReelsOverlay />} />
+                    </Route>
+                </Routes>
+            </Suspense>
+        )}
+        </>
     );
 }
 

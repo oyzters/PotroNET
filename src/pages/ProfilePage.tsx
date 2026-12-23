@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BanIcon, CameraIcon, CloudOffIcon, EllipsisIcon, FileTextIcon, FlagIcon, MessageCircleIcon, TriangleAlertIcon, UserXIcon } from 'lucide-react';
+import { BanIcon, CalendarDaysIcon, CameraIcon, EllipsisIcon, FlagIcon, GraduationCapIcon, Grid3x3Icon, SettingsIcon, TriangleAlertIcon, UserXIcon } from 'lucide-react';
 import { Traces } from '@/components/brand/Traces';
 import { useAuth } from '@/contexts/AuthContext';
-import { useOnPublicationCreated } from '@/contexts/ComposerContext';
+import { useComposer, useOnPublicationCreated } from '@/contexts/ComposerContext';
 import { useToast } from '@/contexts/ToastContext';
-import { PublicationCard } from '@/components/feed/PublicationCard';
+import { PostGrid } from '@/components/feed/PostGrid';
 import { ReportSheet } from '@/components/feed/ReportSheet';
 import { WarnUserModal } from '@/components/moderation/WarnUserModal';
 import { AcademicProgress } from '@/components/profile/AcademicProgress';
@@ -18,22 +18,23 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { RoleBadge } from '@/components/ui/RoleBadge';
-import { PostSkeleton, ProfileSkeleton } from '@/components/ui/Skeleton';
+import { ProfileSkeleton } from '@/components/ui/Skeleton';
 import { Spinner } from '@/components/ui/Spinner';
 import { Tabs } from '@/components/ui/Tabs';
 import { usePagedList } from '@/hooks/usePagedList';
 import { useRole } from '@/hooks/useRole';
+import { useShare } from '@/hooks/useShare';
 import { api } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import type { Publication } from '@/types/feed';
 import type { Profile } from '@/types/profile';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 24;
 const MAX_AVATAR_MB = 8;
 const TABS = [
-    { id: 'posts', label: 'Publicaciones' },
-    { id: 'info', label: 'Información' },
-    { id: 'schedule', label: 'Horario' },
+    { id: 'posts', label: 'Publicaciones', icon: Grid3x3Icon },
+    { id: 'schedule', label: 'Horario', icon: CalendarDaysIcon },
+    { id: 'info', label: 'Información', icon: GraduationCapIcon },
 ] as const;
 
 type Tab = typeof TABS[number]['id'];
@@ -58,6 +59,7 @@ function ProfileView({ id }: { id: string }) {
     const { session, user, refreshProfile } = useAuth();
     const { isModerator, isSudo } = useRole();
     const toast = useToast();
+    const share = useShare();
     const token = session?.access_token;
     const isOwn = user?.id === id;
 
@@ -160,11 +162,11 @@ function ProfileView({ id }: { id: string }) {
     return (
         <>
             {/* Portada: el trazo sale del id, cada persona tiene el suyo */}
-            <div className="relative h-28 overflow-hidden bg-cobalt text-cobalt-line sm:h-36">
+            <div className="relative h-20 overflow-hidden bg-cobalt text-cobalt-line sm:h-32">
                 <Traces seed={profile.id} />
             </div>
             <header className="px-4">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-end gap-5">
                     <div className="relative -mt-12">
                         <Avatar name={profile.full_name} url={profile.avatar_url} size="xl" className="border-4 border-background" />
                         {isOwn && (
@@ -177,52 +179,56 @@ function ProfileView({ id }: { id: string }) {
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2 pt-3">
-                        {isOwn ? (
-                            <Button variant="outline" onClick={() => setPanel('edit')}>Editar perfil</Button>
-                        ) : (
-                            <>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" size="icon" aria-label="Más opciones"><EllipsisIcon /></Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-56">
-                                        <DropdownMenuItem onSelect={() => setPanel('report')}><FlagIcon /> Reportar</DropdownMenuItem>
-                                        {canModerate && <DropdownMenuItem onSelect={() => setPanel('warn')}><TriangleAlertIcon /> Enviar advertencia</DropdownMenuItem>}
-                                        {canModerate && isSudo && (
-                                            <DropdownMenuItem variant={profile.is_banned ? 'default' : 'destructive'} onSelect={() => setPanel('ban')}>
-                                                <BanIcon /> {profile.is_banned ? 'Reactivar cuenta' : 'Suspender cuenta'}
-                                            </DropdownMenuItem>
-                                        )}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                                <Button variant="outline" size="icon" asChild><Link to={`/messages/${id}`} aria-label={`Enviar mensaje a ${profile.full_name}`}><MessageCircleIcon /></Link></Button>
-                                <Button variant={follows ? 'outline' : 'default'} disabled={busy} onClick={() => follows ? setPanel('unfollow') : setFollowing(true)}>
-                                    {busy ? <Spinner /> : follows ? (followStatus === 'friends' ? 'Amigos' : 'Siguiendo') : followStatus === 'follows_you' ? 'Seguir también' : 'Seguir'}
-                                </Button>
-                            </>
-                        )}
+                    <div className="grid flex-1 grid-cols-3 pt-3 text-center">
+                        <Stat value={postsTotal} label={postsTotal === 1 ? 'publicación' : 'publicaciones'} />
+                        <Stat to={`/friends?user=${id}&tab=followers`} value={profile.followers_count} label={profile.followers_count === 1 ? 'seguidor' : 'seguidores'} />
+                        <Stat to={`/friends?user=${id}&tab=following`} value={profile.following_count} label="siguiendo" />
                     </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <h1 className="font-display text-2xl">{profile.full_name}</h1>
+                <div className="mt-3 flex flex-wrap items-center gap-x-2">
+                    <h1 className="font-display text-xl">{profile.full_name}</h1>
                     <RoleBadge role={profile.role} />
                     {followStatus === 'follows_you' && <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">Te sigue</span>}
                     {profile.is_banned && <span className="rounded-md bg-destructive px-1.5 py-0.5 text-xs font-medium text-destructive-foreground">Cuenta suspendida</span>}
                 </div>
                 {profile.career && <p className="text-muted-foreground">{profile.career.name}, semestre {profile.semester}</p>}
-                {profile.bio && <p className="mt-3 whitespace-pre-wrap break-words">{profile.bio}</p>}
+                <Link to="/rankings" className="text-sm font-semibold text-primary hover:underline">{reputationLabel(profile.reputation)}, {profile.reputation} puntos</Link>
+                {profile.bio && <p className="mt-1 whitespace-pre-wrap break-words">{profile.bio}</p>}
                 {!!profile.interests?.length && (
                     <ul aria-label="Intereses" className="mt-3 flex flex-wrap gap-1.5">
                         {profile.interests.map(interest => <li key={interest} className="rounded-md bg-secondary px-2 py-0.5 text-sm">{interest}</li>)}
                     </ul>
                 )}
-                <div className="mt-4 flex gap-6">
-                    <Stat to={`/friends?user=${id}&tab=followers`} value={profile.followers_count} label={profile.followers_count === 1 ? 'seguidor' : 'seguidores'} />
-                    <Stat to={`/friends?user=${id}&tab=following`} value={profile.following_count} label="siguiendo" />
-                    <Stat value={postsTotal} label={postsTotal === 1 ? 'publicación' : 'publicaciones'} />
-                    <Stat to="/rankings" value={profile.reputation} label="reputación" />
+                <div className="mt-4 flex gap-2">
+                    {isOwn ? (
+                        <>
+                            <Button variant="secondary" className="flex-1" onClick={() => setPanel('edit')}>Editar perfil</Button>
+                            <Button variant="secondary" className="flex-1" onClick={() => share(`/profile/${id}`)}>Compartir perfil</Button>
+                            <Button variant="secondary" size="icon" asChild><Link to="/settings" aria-label="Ajustes"><SettingsIcon /></Link></Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button variant={follows ? 'secondary' : 'default'} className="flex-1" disabled={busy} onClick={() => follows ? setPanel('unfollow') : setFollowing(true)}>
+                                {busy ? <Spinner /> : follows ? (followStatus === 'friends' ? 'Amigos' : 'Siguiendo') : followStatus === 'follows_you' ? 'Seguir también' : 'Seguir'}
+                            </Button>
+                            <Button variant="secondary" className="flex-1" asChild><Link to={`/messages/${id}`}>Mensaje</Link></Button>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="secondary" size="icon" aria-label="Más opciones"><EllipsisIcon /></Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-56">
+                                    <DropdownMenuItem onSelect={() => setPanel('report')}><FlagIcon /> Reportar</DropdownMenuItem>
+                                    {canModerate && <DropdownMenuItem onSelect={() => setPanel('warn')}><TriangleAlertIcon /> Enviar advertencia</DropdownMenuItem>}
+                                    {canModerate && isSudo && (
+                                        <DropdownMenuItem variant={profile.is_banned ? 'default' : 'destructive'} onSelect={() => setPanel('ban')}>
+                                            <BanIcon /> {profile.is_banned ? 'Reactivar cuenta' : 'Suspender cuenta'}
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </>
+                    )}
                 </div>
             </header>
 
@@ -295,7 +301,7 @@ function ProfileView({ id }: { id: string }) {
 function Stat({ to, value, label }: { to?: string; value: number | null; label: string }) {
     const content = (
         <>
-            <span className="block font-display text-xl tabular-nums">{value ?? ' '}</span>
+            <span className="block font-display text-xl leading-tight tabular-nums">{value ?? ' '}</span>
             <span className="block text-xs text-muted-foreground">{label}</span>
         </>
     );
@@ -304,18 +310,16 @@ function Stat({ to, value, label }: { to?: string; value: number | null; label: 
 
 function ProfilePosts({ userId, isOwn, onTotal }: { userId: string; isOwn: boolean; onTotal: (total: number) => void }) {
     const list = usePagedList<Publication>(`/publications?user_id=${userId}&limit=${PAGE_SIZE}`, 'publications');
+    const { openComposer } = useComposer();
     const { total, prepend } = list;
     useEffect(() => { if (total !== null) onTotal(total); }, [total, onTotal]);
     useOnPublicationCreated(useCallback((publication: Publication) => { if (publication.author.id === userId) prepend(publication); }, [userId, prepend]));
 
-    if (list.failed && !list.items) return <EmptyState icon={CloudOffIcon} title="No se pudo cargar" description="Revisa tu conexión." action={<Button variant="outline" onClick={list.reload}>Reintentar</Button>} />;
-    if (!list.items) return <><PostSkeleton /><PostSkeleton /></>;
-    if (list.items.length === 0) return <EmptyState icon={FileTextIcon} title="Aún no hay publicaciones" description={isOwn ? 'Lo que publiques aparecerá aquí.' : undefined} />;
-
     return (
-        <>
-            {list.items.map(post => <PublicationCard key={post.id} publication={post} onRemoved={list.remove} />)}
-            {list.hasMore && <div className="p-4 text-center"><Button variant="outline" onClick={list.loadMore} disabled={list.loadingMore}>{list.loadingMore ? <Spinner /> : 'Ver más'}</Button></div>}
-        </>
+        <PostGrid
+            list={list}
+            label="Publicaciones"
+            empty={<EmptyState icon={CameraIcon} title="Aún no hay publicaciones" description={isOwn ? 'Lo que publiques aparecerá aquí.' : undefined} action={isOwn ? <Button onClick={openComposer}>Crear la primera</Button> : undefined} />}
+        />
     );
 }

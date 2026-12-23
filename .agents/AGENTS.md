@@ -28,6 +28,12 @@ React 19, Vite 7, TypeScript, Tailwind CSS v4 (tokens en `src/index.css`), `radi
 ## Piezas
 `PageHeader`, `Tabs`, `SearchField`, `NativeSelect`, `Sheet`, `ConfirmDialog`, `EmptyState`, `Avatar` y `Button` viven en `src/components/ui`. Antes de crear una nueva se revisa si una de estas sirve.
 
+## Navegación
+- Barra del teléfono, solo íconos y en este orden: Inicio, Reels, Mensajes, Explorar, Perfil. «Crear» y notificaciones van arriba, en `MobileHeader`; las secciones de la escuela, en su menú.
+- Crear pasa siempre por `useComposer()`: `openComposer` muestra el menú y `openStory` abre la galería directo.
+- Una publicación o un Reel que se abre desde una lista va encima de ella: `<Link state={useOverlayState()}>`. Así al volver la lista sigue en su lugar.
+- Las cuadrículas son `PostGrid`; los videos, `Clip` (uno a la vez, sin sonido hasta que se active). Doble toque da me gusta.
+
 ## Accesibilidad y teléfono
 - Se diseña primero para 390 px. Texto mínimo de 12 px; los campos miden 16 px en el teléfono para que iOS no haga zoom.
 - Todo control tiene nombre accesible y foco visible, y se puede usar con teclado y con toque. Nada depende de arrastrar o de pasar el cursor.

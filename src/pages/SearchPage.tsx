@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpenIcon, ClockIcon, FileTextIcon, GraduationCapIcon, SearchIcon, SearchXIcon, StarIcon, XIcon, type LucideIcon } from 'lucide-react';
+import { BookOpenIcon, ClockIcon, CompassIcon, FileTextIcon, GraduationCapIcon, SearchIcon, SearchXIcon, StarIcon, XIcon, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { PostGrid } from '@/components/feed/PostGrid';
 import { PublicationCard } from '@/components/feed/PublicationCard';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListSkeleton } from '@/components/ui/Skeleton';
+import { usePagedList } from '@/hooks/usePagedList';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Publication } from '@/types/feed';
@@ -53,6 +55,9 @@ export function SearchPage() {
     const [section, setSection] = useState<Section | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [recent, setRecent] = useState(loadRecent);
+    // Sin búsqueda se ve la cuadrícula; al tocar el campo, las recientes
+    const [searching, setSearching] = useState(false);
+    const explore = usePagedList<Publication>('/publications?media=true&limit=24', 'publications');
 
     const updateRecent = (next: string[]) => {
         setRecent(next);
@@ -79,14 +84,15 @@ export function SearchPage() {
     return (
         <>
             <h1 className="sr-only">Explorar</h1>
-            <form role="search" onSubmit={e => { e.preventDefault(); remember(); (document.activeElement as HTMLElement | null)?.blur(); }} className="sticky top-[calc(3rem+1px+env(safe-area-inset-top))] z-30 border-b bg-background px-4 py-3 md:top-0">
-                <div className="relative">
+            <form role="search" onSubmit={e => { e.preventDefault(); remember(); (document.activeElement as HTMLElement | null)?.blur(); }} className="sticky top-0 z-30 flex items-center gap-2 bg-background px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-4 md:py-3">
+                <div className="relative flex-1">
                     <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <input
                         type="search"
                         value={query}
                         onChange={e => setQuery(e.target.value)}
-                        placeholder="Personas, publicaciones, profesores"
+                        onFocus={() => setSearching(true)}
+                        placeholder="Buscar"
                         aria-label="Buscar en PotroNET"
                         className="h-11 w-full rounded-full border border-transparent bg-secondary pl-11 pr-11 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background [&::-webkit-search-cancel-button]:hidden"
                     />
@@ -96,9 +102,15 @@ export function SearchPage() {
                         </button>
                     )}
                 </div>
+                {(searching || term) && <Button type="button" variant="ghost" className="-mr-2" onClick={() => { setSearching(false); setQuery(''); }}>Cancelar</Button>}
             </form>
 
-            {!term && (recent.length === 0
+            {/* Se oculta en vez de quitarse: al cancelar la búsqueda sigue en su lugar */}
+            <div hidden={searching || !!term}>
+                <PostGrid list={explore} label="Fotos y videos" mosaic empty={<EmptyState icon={CompassIcon} title="Aún no hay fotos ni videos" description="Aquí aparecerá lo que comparta tu comunidad." />} />
+            </div>
+
+            {!term && searching && (recent.length === 0
                 ? <EmptyState icon={SearchIcon} title="Busca en PotroNET" description="Escribe un nombre, una materia o un #tema." />
                 : (
                     <section aria-label="Búsquedas recientes" className="py-3">

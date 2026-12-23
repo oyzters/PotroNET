@@ -1,7 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Dialog } from 'radix-ui';
-import { TypeIcon, XIcon } from 'lucide-react';
+import { ChevronRightIcon, TypeIcon, XIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Avatar } from '@/components/ui/Avatar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Spinner } from '@/components/ui/Spinner';
 import type { Story, TextOverlay } from '@/hooks/useStories';
@@ -22,7 +23,7 @@ interface StoryEditorProps {
 }
 
 export function StoryEditor({ file, previewUrl, onDiscard, onPublished }: StoryEditorProps) {
-    const { session } = useAuth();
+    const { session, profile } = useAuth();
     const stageRef = useRef<HTMLDivElement>(null);
     const dragRef = useRef<{ id: string; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null);
     // Si publicar falla después de subir, el reintento no vuelve a subir el archivo
@@ -105,6 +106,9 @@ export function StoryEditor({ file, previewUrl, onDiscard, onPublished }: StoryE
                             ? <img src={previewUrl} alt="Vista previa de tu historia" draggable={false} className="absolute inset-0 size-full object-contain" />
                             : <video src={previewUrl} aria-label="Vista previa de tu historia" autoPlay muted loop playsInline className="absolute inset-0 size-full object-contain" />}
 
+                        {/* Tocar la foto también agrega texto */}
+                        {overlays.length < MAX_OVERLAYS && !publishing && <div aria-hidden="true" className="absolute inset-0" onClick={() => setEditing('new')} />}
+
                         {overlays.map(overlay => (
                             <button
                                 key={overlay.id}
@@ -129,17 +133,21 @@ export function StoryEditor({ file, previewUrl, onDiscard, onPublished }: StoryE
                                 <XIcon className="size-5" />
                             </button>
                             {overlays.length < MAX_OVERLAYS && (
-                                <button type="button" onClick={() => setEditing('new')} disabled={publishing} className="flex h-10 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-medium disabled:opacity-50">
-                                    <TypeIcon className="size-4" aria-hidden="true" />
-                                    Agregar texto
+                                <button type="button" onClick={() => setEditing('new')} disabled={publishing} aria-label="Agregar texto" className="flex size-10 items-center justify-center rounded-full bg-black/60 disabled:opacity-50">
+                                    <TypeIcon className="size-5" />
                                 </button>
                             )}
                         </div>
 
                         <div className="absolute inset-x-0 bottom-0 space-y-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                             {error && <p role="alert" className="rounded-lg bg-destructive px-3 py-2 text-center text-sm text-destructive-foreground">{error}</p>}
-                            <button type="button" onClick={publish} disabled={publishing} className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white font-semibold text-black disabled:opacity-80">
-                                {publishing ? <><Spinner label="Publicando" /> {progress < 100 ? `Subiendo ${progress}%` : 'Publicando'}</> : 'Compartir con mis amigos'}
+                            <button type="button" onClick={publish} disabled={publishing} className="flex h-14 w-full items-center gap-3 rounded-full bg-white pl-2 pr-4 text-left text-black disabled:opacity-80">
+                                <Avatar name={profile?.full_name} url={profile?.avatar_url} />
+                                <span className="min-w-0 flex-1 leading-tight">
+                                    <span className="block font-semibold">{publishing ? (progress < 100 ? `Subiendo ${progress}%` : 'Publicando') : 'Tu historia'}</span>
+                                    <span className="block text-sm text-black/70">La ven tus amigos por 24 horas</span>
+                                </span>
+                                {publishing ? <Spinner label="Publicando" /> : <ChevronRightIcon className="size-5" aria-hidden="true" />}
                             </button>
                         </div>
 

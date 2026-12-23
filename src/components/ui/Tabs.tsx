@@ -1,7 +1,8 @@
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface TabsProps<T extends string> {
-    tabs: { id: T; label: string; count?: number | null }[];
+    tabs: { id: T; label: string; count?: number | null; icon?: LucideIcon }[];
     value: T;
     onChange: (tab: T) => void;
     label: string;
@@ -33,7 +34,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: TabsPro
                     onClick={() => onChange(tab.id)}
                     className={cn('-mb-px h-12 flex-1 border-b-2 px-2 text-sm transition-colors', tab.id === value ? 'border-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground')}
                 >
-                    {tab.label}
+                    {tab.icon ? <><tab.icon className="mx-auto size-6" strokeWidth={tab.id === value ? 2.2 : 1.8} aria-hidden="true" /><span className="sr-only">{tab.label}</span></> : tab.label}
                     {tab.count != null && <span className="ml-1.5 tabular-nums text-muted-foreground">{tab.count}</span>}
                 </button>
             ))}
