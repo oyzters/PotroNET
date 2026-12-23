@@ -2,128 +2,280 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/saira/standard-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* ============================================================
+   MARCA
+   Azul Potro (cobalto), tinta (azul noche) y eléctrico (celeste).
+   Los tres son fijos: no cambian con el tema.
+   ============================================================ */
 :root {
+    --cobalt: #0b4fd6;
+    --cobalt-line: #2f6df0;
+    --ink: #0c1a33;
+    --ink-line: #22365c;
+    --electric: #46c4ff;
+}
+
+/* ============================================================
+   TOKENS
+   Superficies opacas, borde de 1px y casi sin sombra. Cualquier
+   color de estado sale de aquí (success, warning, info, like…);
+   en los componentes no se usan colores sueltos de Tailwind.
+   ============================================================ */
+:root {
+    color-scheme: light;
+    accent-color: var(--primary);
+
     --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --foreground: oklch(0.21 0.045 262);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: var(--foreground);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.59 0.14 242);
-    --primary-foreground: oklch(0.98 0.01 237);
-    --secondary: oklch(0.967 0.001 286.375);
-    --secondary-foreground: oklch(0.21 0.006 285.885);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.58 0.22 27);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.83 0.10 230);
-    --chart-2: oklch(0.75 0.14 233);
-    --chart-3: oklch(0.68 0.15 237);
-    --chart-4: oklch(0.59 0.14 242);
-    --chart-5: oklch(0.50 0.12 243);
+    --popover-foreground: var(--foreground);
+    --primary: var(--cobalt);
+    --primary-foreground: oklch(1 0 0);
+    --signal: oklch(0.66 0.16 235);
+    --tint: oklch(0.955 0.022 262);
+    --secondary: oklch(0.955 0.01 262);
+    --secondary-foreground: var(--foreground);
+    --muted: oklch(0.965 0.005 262);
+    --muted-foreground: oklch(0.49 0.035 262);
+    --accent: oklch(0.955 0.006 262);
+    --accent-foreground: var(--foreground);
+    --border: oklch(0.91 0.006 262);
+    --input: oklch(0.87 0.008 262);
+    --ring: var(--primary);
+
+    --destructive: oklch(0.54 0.21 27);
+    --destructive-foreground: oklch(1 0 0);
+    --success: oklch(0.52 0.13 155);
+    --success-foreground: oklch(1 0 0);
+    --warning: oklch(0.55 0.12 65);
+    --warning-foreground: oklch(1 0 0);
+    --info: oklch(0.52 0.14 245);
+    --info-foreground: oklch(1 0 0);
+    --like: oklch(0.58 0.22 15);
+    --rating: oklch(0.72 0.15 75);
+
+    --overlay: oklch(0.15 0.01 262 / 0.5);
+    --elevation: 0 8px 28px oklch(0.15 0.01 262 / 0.14);
+
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.59 0.14 242);
-    --sidebar-primary-foreground: oklch(0.98 0.01 237);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.68 0.15 237);
-    --primary-foreground: oklch(0.29 0.06 243);
-    --secondary: oklch(0.274 0.006 286.033);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.371 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.83 0.10 230);
-    --chart-2: oklch(0.75 0.14 233);
-    --chart-3: oklch(0.68 0.15 237);
-    --chart-4: oklch(0.59 0.14 242);
-    --chart-5: oklch(0.50 0.12 243);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.75 0.14 233);
-    --sidebar-primary-foreground: oklch(0.29 0.06 243);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    color-scheme: dark;
+
+    --background: oklch(0.175 0.028 262);
+    --foreground: oklch(0.96 0.008 255);
+    --card: oklch(0.175 0.028 262);
+    --popover: oklch(0.225 0.034 262);
+    --primary: var(--electric);
+    --primary-foreground: var(--ink);
+    --signal: var(--electric);
+    --tint: oklch(0.27 0.055 255);
+    --secondary: oklch(0.265 0.034 262);
+    --muted: oklch(0.235 0.032 262);
+    --muted-foreground: oklch(0.72 0.03 258);
+    --accent: oklch(0.255 0.034 262);
+    --border: oklch(0.3 0.036 262);
+    --input: oklch(0.4 0.042 262);
+
+    --destructive: oklch(0.7 0.18 24);
+    --destructive-foreground: oklch(0.17 0.03 24);
+    --success: oklch(0.75 0.14 155);
+    --success-foreground: oklch(0.17 0.03 155);
+    --warning: oklch(0.8 0.13 80);
+    --warning-foreground: oklch(0.19 0.03 80);
+    --info: oklch(0.74 0.12 240);
+    --info-foreground: oklch(0.17 0.03 240);
+    --like: oklch(0.68 0.2 15);
+    --rating: oklch(0.82 0.15 85);
+
+    --overlay: oklch(0 0 0 / 0.65);
+    --elevation: 0 8px 28px oklch(0 0 0 / 0.5);
 }
 
 @theme inline {
     --font-sans: 'Inter Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
+    --color-cobalt: var(--cobalt);
+    --color-cobalt-line: var(--cobalt-line);
+    --color-ink: var(--ink);
+    --color-ink-line: var(--ink-line);
+    --color-electric: var(--electric);
     --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-signal: var(--signal);
+    --color-tint: var(--tint);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-like: var(--like);
+    --color-rating: var(--rating);
+    --color-overlay: var(--overlay);
+
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
     --radius-2xl: calc(var(--radius) + 8px);
     --radius-3xl: calc(var(--radius) + 12px);
-    --radius-4xl: calc(var(--radius) + 16px);
+
+    /* Única sombra del sistema: lo que flota encima (menús, hojas, avisos). */
+    --shadow-overlay: var(--elevation);
+
+    /* Escala de texto: 12px es el mínimo legible. */
+    --text-xs: 0.75rem;
+    --text-xs--line-height: 1rem;
+    --text-sm: 0.875rem;
+    --text-sm--line-height: 1.25rem;
+    --text-base: 0.9375rem;
+    --text-base--line-height: 1.4rem;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+    * {
+        @apply border-border outline-ring/50;
     }
-  body {
-    @apply font-sans bg-background text-foreground;
+    html {
+        @apply font-sans bg-background;
+        min-height: 100%;
+        min-height: -webkit-fill-available;
+        overscroll-behavior-y: none;
     }
-  html {
-    @apply font-sans;
+    body {
+        @apply font-sans bg-background text-foreground text-base;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overscroll-behavior-y: none;
+        -webkit-overflow-scrolling: touch;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: 'cv02', 'cv03', 'cv04', 'kern';
     }
+    /* Foco visible en todo lo que se puede activar con teclado */
+    :is(a, button, [role="button"], [role="tab"], summary):focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+}
+
+/* Títulos y cifras: la letra deportiva del logotipo. Nunca en párrafos. */
+@utility font-display {
+    font-family: 'Saira Variable', 'Inter Variable', sans-serif;
+    font-style: italic;
+    font-stretch: 112%;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+}
+
+/* Esquina cortada del logotipo, arriba a la izquierda y abajo a la derecha.
+   Donde el navegador no sabe biselar queda redondeada. */
+@utility corner-cut {
+    border-radius: 10px 4px;
+    corner-shape: bevel round;
+}
+@utility corner-cut-lg {
+    border-radius: 22px 6px;
+    corner-shape: bevel round;
+}
+
+/* Listas horizontales sin barra de desplazamiento */
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ============================================================
+   ZONAS SEGURAS (iOS)
+   ============================================================ */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.px-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+}
+/* Alto de la barra inferior + indicador de inicio */
+.pb-safe-nav { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+.bottom-above-nav { bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
+
+/* ============================================================
+   ALTO DEL VIEWPORT
+   100vh incluye la barra de iOS Safari y corta contenido.
+   ============================================================ */
+.h-dvh { height: 100vh; height: 100dvh; }
+.min-h-dvh { min-height: 100vh; min-height: 100dvh; }
+.h-svh { height: 100vh; height: 100svh; }
+.min-h-svh { min-height: 100vh; min-height: 100svh; }
+
+/* ============================================================
+   TACTO
+   ============================================================ */
+button, a, [role="button"], input[type="button"], input[type="submit"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+button, [role="button"] { -webkit-touch-callout: none; }
+
+@media (pointer: coarse) {
+    .touch-target { min-height: 44px; min-width: 44px; }
+    /* iOS hace zoom si el campo mide menos de 16px */
+    input:not([type="range"]), textarea, select { font-size: 16px !important; }
+}
+
+/* ============================================================
+   ESQUELETOS DE CARGA
+   ============================================================ */
+@keyframes skeleton-fade {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}
+.skeleton {
+    background: var(--muted);
+    animation: skeleton-fade 1.4s ease-in-out infinite;
+}
+
+/* Quien pide menos movimiento no recibe ninguno */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Textos legales: solo etiquetas, sin clases en cada párrafo */
+@layer components {
+    .legal { line-height: 1.7; }
+    .legal section { margin-bottom: 2.5rem; }
+    .legal h2 { margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+    .legal h3 { margin: 1.25rem 0 0.5rem; font-weight: 600; }
+    .legal p + p, .legal p + ul, .legal ul + p { margin-top: 0.75rem; }
+    .legal ul { list-style: disc; padding-left: 1.25rem; }
+    .legal li { margin-top: 0.4rem; }
+    .legal li::marker { color: var(--primary); }
+    .legal a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 }

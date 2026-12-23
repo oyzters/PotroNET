@@ -1,124 +1,121 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useDropzone } from 'react-dropzone';
+import { ImageIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { announcePublication } from '@/contexts/ComposerContext';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { SendIcon, HashIcon, XIcon } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/Spinner';
+import { useMediaUpload } from '@/hooks/useMediaUpload';
+import { api } from '@/lib/api';
+import { ACCEPTED_MIME } from '@/lib/upload';
+import { cn } from '@/lib/utils';
+import type { Publication } from '@/types/feed';
+import { MediaPreview } from './MediaPreview';
+
+const MAX_LENGTH = 500;
+const MAX_FILES = 4;
 
 interface CreatePostProps {
-    onPost: (content: string, tags: string[]) => Promise<void>;
+    onCreated?: () => void;
+    onBusyChange?: (busy: boolean) => void;
+    autoFocus?: boolean;
+    /** Lo que ya se eligió en la galería. */
+    initialFiles?: File[];
 }
 
-export function CreatePost({ onPost }: CreatePostProps) {
-    const { profile } = useAuth();
+export function CreatePost({ onCreated, onBusyChange, autoFocus, initialFiles }: CreatePostProps) {
+    const { session, profile } = useAuth();
+    const inputRef = useRef<HTMLInputElement>(null);
     const [content, setContent] = useState('');
-    const [tagInput, setTagInput] = useState('');
-    const [tags, setTags] = useState<string[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const { files, addFiles, removeFile, reset, uploadAll, progress, error: fileError } = useMediaUpload({ maxFiles: MAX_FILES });
 
-    const addTag = () => {
-        const tag = tagInput.trim().toLowerCase().replace(/[^a-záéíóúñ0-9]/g, '');
-        if (tag && !tags.includes(tag) && tags.length < 5) {
-            setTags([...tags, tag]);
-            setTagInput('');
-        }
-    };
+    const { getRootProps, isDragActive } = useDropzone({
+        onDrop: (accepted, rejected) => addFiles([...accepted, ...rejected.map(r => r.file)]),
+        noClick: true,
+        noKeyboard: true,
+        disabled: submitting,
+    });
 
-    const removeTag = (tag: string) => {
-        setTags(tags.filter((t) => t !== tag));
-    };
+    const seeded = useRef(false);
+    useEffect(() => {
+        if (seeded.current || !initialFiles?.length) return;
+        seeded.current = true;
+        addFiles(initialFiles);
+    }, [initialFiles, addFiles]);
 
-    const handleSubmit = async (e: FormEvent) => {
+    useEffect(() => { onBusyChange?.(submitting); }, [submitting, onBusyChange]);
+
+    const canSubmit = (content.trim().length > 0 || files.length > 0) && !submitting;
+    const remaining = MAX_LENGTH - content.length;
+    const error = submitError ?? fileError;
+
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
-        if (!content.trim() || loading) return;
-
-        setLoading(true);
+        if (!canSubmit || !session?.access_token) return;
+        setSubmitting(true);
+        setSubmitError(null);
         try {
-            await onPost(content.trim(), tags);
+            const media = await uploadAll();
+            const { publication } = await api<{ publication: Publication }>('/publications', {
+                method: 'POST',
+                token: session.access_token,
+                body: JSON.stringify({ content: content.trim(), media }),
+            });
             setContent('');
-            setTags([]);
-        } catch {
-            // Error handled by parent
+            reset();
+            announcePublication(publication);
+            onCreated?.();
+        } catch (err) {
+            setSubmitError(err instanceof Error ? err.message : 'No se pudo publicar. Inténtalo de nuevo.');
         } finally {
-            setLoading(false);
+            setSubmitting(false);
         }
     };
 
     return (
-        <Card>
-            <CardContent className="pt-6">
-                <form onSubmit={handleSubmit}>
-                    <div className="flex gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                            <span className="text-sm font-bold text-primary">
-                                {profile?.full_name?.charAt(0)?.toUpperCase() || 'U'}
+        <form {...getRootProps({ onSubmit: submit, role: undefined, tabIndex: undefined })} className={cn('flex gap-3 rounded-lg', isDragActive && 'outline-2 outline-dashed outline-offset-4 outline-primary')}>
+            <Avatar name={profile?.full_name} url={profile?.avatar_url} />
+            <div className="min-w-0 flex-1 space-y-3">
+                <textarea
+                    value={content}
+                    onChange={e => setContent(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }}
+                    placeholder={files.length > 0 ? 'Escribe un pie de foto' : '¿Qué quieres compartir?'}
+                    aria-label="Texto de la publicación"
+                    maxLength={MAX_LENGTH}
+                    rows={2}
+                    autoFocus={autoFocus}
+                    disabled={submitting}
+                    className="block max-h-72 w-full resize-none bg-transparent pt-2 text-lg leading-snug outline-none field-sizing-content placeholder:text-muted-foreground"
+                />
+                <MediaPreview files={files} progress={progress} disabled={submitting} onRemove={removeFile} />
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                <div className="flex items-center justify-between gap-3">
+                    <Button type="button" variant="ghost" size="sm" className="-ml-3 text-primary hover:text-primary" disabled={submitting || files.length >= MAX_FILES} onClick={() => inputRef.current?.click()}>
+                        <ImageIcon aria-hidden="true" />
+                        Foto o video
+                    </Button>
+                    <input
+                        ref={inputRef}
+                        type="file"
+                        multiple
+                        accept={ACCEPTED_MIME.join(',')}
+                        className="hidden"
+                        onChange={e => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }}
+                    />
+                    <div className="flex items-center gap-3">
+                        {remaining <= 100 && (
+                            <span className={cn('text-sm tabular-nums', remaining <= 20 ? 'text-destructive' : 'text-muted-foreground')}>
+                                {remaining}<span className="sr-only"> caracteres restantes</span>
                             </span>
-                        </div>
-                        <div className="flex-1 space-y-3">
-                            <Textarea
-                                placeholder="¿Qué está pasando en tu vida académica?"
-                                value={content}
-                                onChange={(e) => setContent(e.target.value)}
-                                maxLength={500}
-                                className="min-h-[80px] resize-none"
-                            />
-                            <div className="flex items-center justify-between">
-                                <p className="text-xs text-muted-foreground">
-                                    {content.length}/500
-                                </p>
-                            </div>
-
-                            {/* Tags */}
-                            <div className="flex flex-wrap items-center gap-2">
-                                {tags.map((tag) => (
-                                    <Badge key={tag} variant="secondary" className="gap-1">
-                                        #{tag}
-                                        <button type="button" onClick={() => removeTag(tag)}>
-                                            <XIcon className="h-3 w-3" />
-                                        </button>
-                                    </Badge>
-                                ))}
-                                {tags.length < 5 && (
-                                    <div className="flex items-center gap-1">
-                                        <HashIcon className="h-4 w-4 text-muted-foreground" />
-                                        <Input
-                                            placeholder="Etiqueta"
-                                            value={tagInput}
-                                            onChange={(e) => setTagInput(e.target.value)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter') {
-                                                    e.preventDefault();
-                                                    addTag();
-                                                }
-                                            }}
-                                            className="h-7 w-28 text-xs"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="flex justify-end">
-                                <Button
-                                    type="submit"
-                                    disabled={!content.trim() || loading}
-                                    size="sm"
-                                >
-                                    {loading ? (
-                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
-                                    ) : (
-                                        <>
-                                            <SendIcon className="mr-1 h-4 w-4" />
-                                            Publicar
-                                        </>
-                                    )}
-                                </Button>
-                            </div>
-                        </div>
+                        )}
+                        <Button type="submit" disabled={!canSubmit}>{submitting ? <Spinner label="Publicando" /> : 'Publicar'}</Button>
                     </div>
-                </form>
-            </CardContent>
-        </Card>
+                </div>
+            </div>
+        </form>
     );
 }

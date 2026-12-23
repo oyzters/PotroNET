@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { claimDevice, releaseDevice } from '@/lib/push';
 import type { Session, User } from '@supabase/supabase-js';
 
 interface Profile {
@@ -28,6 +29,8 @@ interface AuthContextType {
     signUp: (email: string, password: string, fullName: string) => Promise<string>;
     signOut: () => Promise<void>;
     refreshProfile: () => Promise<void>;
+    forgotPassword: (email: string, redirectTo?: string) => Promise<string>;
+    resendVerification: (email: string) => Promise<string>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -38,23 +41,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<Session | null>(null);
     const [loading, setLoading] = useState(true);
 
-    const fetchProfile = async (accessToken: string) => {
+    // Supabase repite eventos de auth (INITIAL_SESSION, SIGNED_IN al enfocar
+    // la ventana, TOKEN_REFRESHED); sin dedupe cada evento golpea /auth/me y
+    // dispara el rate limit del API (429).
+    const profileUserIdRef = useRef<string | null>(null);
+    const fetchInFlightRef = useRef(false);
+
+    const fetchProfile = async (accessToken: string, userId?: string, force = false) => {
+        if (fetchInFlightRef.current) return;
+        if (!force && userId && profileUserIdRef.current === userId) return;
+        fetchInFlightRef.current = true;
         try {
             const data = await api<{ user: Profile }>('/auth/me', {
                 token: accessToken,
             });
             setProfile(data.user);
-        } catch {
-            setProfile(null);
+            profileUserIdRef.current = data.user.id;
+            if (!force) claimDevice(accessToken).catch(() => { /* se puede activar en Ajustes */ });
+        } catch (err) {
+            // 403: cuenta suspendida. El motivo se muestra al intentar entrar de nuevo.
+            if (err instanceof ApiError && err.status === 403) await supabase.auth.signOut();
+            // Error transitorio (rate limit, sin red): conservar el perfil ya
+            // cargado; solo el cierre de sesión lo limpia.
+        } finally {
+            fetchInFlightRef.current = false;
         }
     };
 
     useEffect(() => {
-        supabase.auth.getSession().then(({ data: { session } }) => {
+        supabase.auth.getSession().then(async ({ data: { session } }) => {
             setSession(session);
             setUser(session?.user ?? null);
             if (session?.access_token) {
-                fetchProfile(session.access_token);
+                await fetchProfile(session.access_token, session.user?.id);
             }
             setLoading(false);
         });
@@ -64,9 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setSession(session);
                 setUser(session?.user ?? null);
                 if (session?.access_token) {
-                    fetchProfile(session.access_token);
+                    fetchProfile(session.access_token, session.user?.id);
                 } else {
                     setProfile(null);
+                    profileUserIdRef.current = null;
                 }
             }
         );
@@ -78,8 +98,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!email.endsWith('@potros.itson.edu.mx')) {
             throw new Error('Solo se permiten correos @potros.itson.edu.mx');
         }
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const data = await api<{
+            user: { id: string; email: string };
+            session: { access_token: string; refresh_token: string; expires_at: number };
+        }>('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+        });
+        await supabase.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+        });
     };
 
     const signInWithGoogle = async () => {
@@ -87,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             provider: 'google',
             options: {
                 queryParams: { hd: 'potros.itson.edu.mx' },
-                redirectTo: window.location.origin + '/feed',
+                redirectTo: window.location.origin + '/login',
             },
         });
         if (error) throw error;
@@ -102,18 +131,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const signOut = async () => {
+        if (session?.access_token) await releaseDevice(session.access_token).catch(() => { /* cerrar sesión no depende de esto */ });
         await supabase.auth.signOut();
         setProfile(null);
+        profileUserIdRef.current = null;
     };
 
     const refreshProfile = async () => {
         if (session?.access_token) {
-            await fetchProfile(session.access_token);
+            await fetchProfile(session.access_token, session.user?.id, true);
         }
     };
 
+    const forgotPassword = async (email: string, redirectTo?: string): Promise<string> => {
+        const data = await api<{ message: string }>('/auth/forgot-password', {
+            method: 'POST',
+            body: JSON.stringify({ email, redirect_to: redirectTo }),
+        });
+        return data.message;
+    };
+
+    const resendVerification = async (email: string): Promise<string> => {
+        const data = await api<{ message: string }>('/auth/resend-verification', {
+            method: 'POST',
+            body: JSON.stringify({ email }),
+        });
+        return data.message;
+    };
+
     return (
-        <AuthContext.Provider value={{ user, profile, session, loading, signIn, signInWithGoogle, signUp, signOut, refreshProfile }}>
+        <AuthContext.Provider value={{ user, profile, session, loading, signIn, signInWithGoogle, signUp, signOut, refreshProfile, forgotPassword, resendVerification }}>
             {children}
         </AuthContext.Provider>
     );

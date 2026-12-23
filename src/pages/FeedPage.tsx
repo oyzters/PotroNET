@@ -1,235 +1,203 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { UsersIcon } from 'lucide-react';
+import { useNavigationType } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { api } from '@/lib/api';
+import { useComposer, useOnPublicationCreated } from '@/contexts/ComposerContext';
+import { useToast } from '@/contexts/ToastContext';
 import { CreatePost } from '@/components/feed/CreatePost';
+import { NewUsersCard, type FeedNewUser } from '@/components/feed/NewUsersCard';
+import { ProfessorSuggestionCard, type FeedProfessor } from '@/components/feed/ProfessorSuggestionCard';
 import { PublicationCard } from '@/components/feed/PublicationCard';
-import { Badge } from '@/components/ui/badge';
+import { RankingCard, type RankingUser } from '@/components/feed/RankingCard';
+import { StreakCard } from '@/components/feed/StreakCard';
+import { TutoringCard, type FeedTutoringOffer } from '@/components/feed/TutoringCard';
+import { Stories } from '@/components/stories/Stories';
 import { Button } from '@/components/ui/button';
-import { RefreshCwIcon } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FeedSkeleton } from '@/components/ui/Skeleton';
+import { Spinner } from '@/components/ui/Spinner';
+import { api } from '@/lib/api';
+import type { Publication, PublicationsResponse } from '@/types/feed';
 
-interface Author {
-    id: string;
-    full_name: string;
-    avatar_url: string;
-    email: string;
-}
-
-interface Publication {
-    id: string;
-    content: string;
-    tags: string[];
-    likes_count: number;
-    created_at: string;
-    author: Author;
-}
-
-interface PublicationsResponse {
-    publications: Publication[];
-    pagination: {
-        page: number;
-        limit: number;
-        total: number;
-        totalPages: number;
-    };
-}
-
-const POPULAR_TAGS = ['ayuda', 'programacion', 'calculo', 'examen', 'tutoria', 'proyectos', 'empleo'];
 const PAGE_SIZE = 10;
 
+type FeedStatus = 'loading' | 'idle' | 'fetching-more' | 'error' | 'exhausted';
+
+/* Al volver atrás el feed reaparece donde estaba, sin pedirlo otra vez. */
+interface FeedSnapshot { userId: string; publications: Publication[]; nextPage: number; exhausted: boolean; scrollY: number; widgets: Widgets | null }
+let snapshot: FeedSnapshot | null = null;
+
+interface Widgets { people: FeedNewUser[]; ranking: RankingUser[]; professors: FeedProfessor[]; tutoring: FeedTutoringOffer[] }
+
+function useWidgets(token: string | undefined, initial: Widgets | null): Widgets | null {
+    const [widgets, setWidgets] = useState(initial);
+    const loaded = widgets !== null;
+    useEffect(() => {
+        if (!token || loaded) return;
+        let active = true;
+        const list = <T,>(path: string, key: string) =>
+            api<Record<string, T[]>>(path, { token }).then(data => data[key] ?? []).catch(() => [] as T[]);
+        Promise.all([
+            list<FeedNewUser>('/profiles/suggestions?limit=10', 'profiles'),
+            list<RankingUser>('/rankings?limit=3', 'rankings'),
+            list<FeedProfessor>('/professors?sort=rating&limit=3', 'professors'),
+            list<FeedTutoringOffer>('/tutoring?limit=3', 'offers'),
+        ]).then(([people, ranking, professors, tutoring]) => {
+            if (active) setWidgets({ people, ranking, professors, tutoring });
+        });
+        return () => { active = false; };
+    }, [token, loaded]);
+    return widgets;
+}
+
 export function FeedPage() {
-    const { session, user } = useAuth();
-    const [publications, setPublications] = useState<Publication[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [selectedTag, setSelectedTag] = useState<string | null>(null);
-    const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(true);
+    const { session, user, profile } = useAuth();
+    const { openComposer } = useComposer();
+    const toast = useToast();
+    const token = session?.access_token;
+    const restored = useNavigationType() === 'POP' && snapshot?.userId === user?.id ? snapshot : null;
+
+    const [publications, setPublications] = useState<Publication[]>(restored?.publications ?? []);
+    const [status, setStatus] = useState<FeedStatus>(restored ? (restored.exhausted ? 'exhausted' : 'idle') : 'loading');
+    const [refreshing, setRefreshing] = useState(false);
+    const widgets = useWidgets(token, restored?.widgets ?? null);
+
+    const restoredRef = useRef(restored);
+    const nextPageRef = useRef(restored?.nextPage ?? 1);
+    const inFlightRef = useRef(false);
     const sentinelRef = useRef<HTMLDivElement>(null);
+    const tokenRef = useRef(token);
+    const scrollRef = useRef(restored?.scrollY ?? 0);
+    useEffect(() => { tokenRef.current = token; }, [token]);
 
-    const fetchPublications = useCallback(async (pageNum: number, append: boolean) => {
-        if (!session?.access_token) return;
-        if (append) setLoadingMore(true); else setLoading(true);
+    const fetchPage = useCallback(async (page: number) => {
+        if (!tokenRef.current || inFlightRef.current) return;
+        inFlightRef.current = true;
+        if (page > 1) setStatus('fetching-more');
         try {
-            const params = new URLSearchParams({ page: String(pageNum), limit: String(PAGE_SIZE) });
-            if (selectedTag) params.set('tag', selectedTag);
-
-            const data = await api<PublicationsResponse>(
-                `/publications?${params.toString()}`,
-                { token: session.access_token }
-            );
-
-            if (append) {
-                setPublications(prev => {
-                    const existingIds = new Set(prev.map(p => p.id));
-                    const newPubs = data.publications.filter(p => !existingIds.has(p.id));
-                    return [...prev, ...newPubs];
-                });
-            } else {
-                setPublications(data.publications);
-            }
-            setHasMore(pageNum < data.pagination.totalPages);
+            const data = await api<PublicationsResponse>(`/publications?page=${page}&limit=${PAGE_SIZE}`, { token: tokenRef.current });
+            setPublications(prev => {
+                if (page === 1) return data.publications;
+                const seen = new Set(prev.map(p => p.id));
+                return [...prev, ...data.publications.filter(p => !seen.has(p.id))];
+            });
+            nextPageRef.current = page + 1;
+            setStatus(page < data.pagination.totalPages ? 'idle' : 'exhausted');
         } catch {
-            // Error handled silently
+            setStatus('error');
         } finally {
-            setLoading(false);
-            setLoadingMore(false);
+            inFlightRef.current = false;
         }
-    }, [session?.access_token, selectedTag]);
+    }, []);
 
-    // Initial load & tag change
+    // Depende de la cuenta y no del token: el token se renueva cada hora y no debe reiniciar el feed.
     useEffect(() => {
-        setPage(1);
-        setHasMore(true);
-        fetchPublications(1, false);
-    }, [fetchPublications]);
+        if (!user?.id || restoredRef.current) return;
+        void fetchPage(1);
+    }, [user?.id, fetchPage]);
 
-    // Load more when page increments
+    useLayoutEffect(() => {
+        if (restoredRef.current) window.scrollTo(0, restoredRef.current.scrollY);
+    }, []);
+
     useEffect(() => {
-        if (page > 1) fetchPublications(page, true);
-    }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+        const onScroll = () => { scrollRef.current = window.scrollY; };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
 
-    // Intersection Observer for infinite scroll
+    const latestRef = useRef({ publications, status, widgets });
+    useEffect(() => { latestRef.current = { publications, status, widgets }; }, [publications, status, widgets]);
+    useEffect(() => {
+        const userId = user?.id;
+        return () => {
+            const latest = latestRef.current;
+            if (!userId || latest.publications.length === 0) return;
+            snapshot = {
+                userId,
+                publications: latest.publications,
+                nextPage: nextPageRef.current,
+                exhausted: latest.status === 'exhausted',
+                scrollY: scrollRef.current,
+                widgets: latest.widgets,
+            };
+        };
+    }, [user?.id]);
+
+    // Tocar «Inicio» estando en el feed: sube y busca lo nuevo.
+    useEffect(() => {
+        const refresh = async () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setRefreshing(true);
+            await fetchPage(1);
+            setRefreshing(false);
+        };
+        window.addEventListener('feed-tab-press', refresh);
+        return () => window.removeEventListener('feed-tab-press', refresh);
+    }, [fetchPage]);
+
+    useOnPublicationCreated(useCallback((publication: Publication) => {
+        setPublications(prev => [publication, ...prev]);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, []));
+
+    // Se vuelve a observar tras cada carga: el observador solo avisa cuando cambia la visibilidad.
     useEffect(() => {
         const sentinel = sentinelRef.current;
-        if (!sentinel) return;
-
+        if (!sentinel || status !== 'idle') return;
         const observer = new IntersectionObserver(
-            (entries) => {
-                if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
-                    setPage(prev => prev + 1);
-                }
-            },
-            { rootMargin: '200px' }
+            ([entry]) => { if (entry.isIntersecting) void fetchPage(nextPageRef.current); },
+            { rootMargin: '600px' },
         );
-
         observer.observe(sentinel);
         return () => observer.disconnect();
-    }, [hasMore, loadingMore, loading]);
+    }, [status, fetchPage]);
 
-    const handlePost = async (content: string, tags: string[]) => {
-        if (!session?.access_token) return;
-        const data = await api<{ publication: Publication }>('/publications', {
-            method: 'POST',
-            body: JSON.stringify({ content, tags }),
-            token: session.access_token,
-        });
-        setPublications([data.publication, ...publications]);
-    };
+    const handleRemoved = useCallback((id: string) => setPublications(prev => prev.filter(p => p.id !== id)), []);
 
-    const handleLike = async (publicationId: string) => {
-        if (!session?.access_token) return;
-        try {
-            const data = await api<{ liked: boolean }>('/publications/like', {
-                method: 'POST',
-                body: JSON.stringify({ publication_id: publicationId }),
-                token: session.access_token,
-            });
-            setPublications(
-                publications.map((p) =>
-                    p.id === publicationId
-                        ? { ...p, likes_count: p.likes_count + (data.liked ? 1 : -1) }
-                        : p
-                )
-            );
-        } catch {
-            // Silent error
-        }
-    };
-
-    const handleDelete = async (publicationId: string) => {
-        if (!session?.access_token) return;
-        try {
-            await api(`/publications/${publicationId}`, {
-                method: 'DELETE',
-                token: session.access_token,
-            });
-            setPublications(publications.filter((p) => p.id !== publicationId));
-        } catch {
-            // Silent error
-        }
-    };
-
-    const handleRefresh = () => {
-        setPage(1);
-        setHasMore(true);
-        fetchPublications(1, false);
-    };
-
-    const handleTagFilter = (tag: string) => {
-        setSelectedTag(selectedTag === tag ? null : tag);
+    const widgetAfter = (index: number): ReactNode => {
+        if (!widgets) return null;
+        if (index === 1 && widgets.people.length > 0) return <NewUsersCard users={widgets.people} />;
+        if (index === 4 && widgets.ranking.length > 0) return <RankingCard users={widgets.ranking} />;
+        if (index === 8 && widgets.professors.length > 0) return <ProfessorSuggestionCard professors={widgets.professors} />;
+        if (index === 12 && widgets.tutoring.length > 0) return <TutoringCard offers={widgets.tutoring} />;
+        if (index === 16 && profile) return <StreakCard reputation={profile.reputation || 0} />;
+        return null;
     };
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold">Feed</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Lo último de la comunidad Potro
-                    </p>
-                </div>
-                <Button variant="ghost" size="icon" onClick={handleRefresh}>
-                    <RefreshCwIcon className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                </Button>
+        <>
+            <h1 className="sr-only">Inicio</h1>
+            <Stories />
+
+            <div className="hidden border-b p-4 md:block">
+                <CreatePost onCreated={() => toast.success('Publicación compartida')} />
             </div>
 
-            {/* Create Post */}
-            <CreatePost onPost={handlePost} />
+            {refreshing && <div className="flex justify-center border-b py-3 text-muted-foreground"><Spinner className="size-5" label="Buscando publicaciones nuevas" /></div>}
 
-            {/* Tag filters */}
-            <div className="flex flex-wrap gap-2">
-                {POPULAR_TAGS.map((tag) => (
-                    <Badge
-                        key={tag}
-                        variant={selectedTag === tag ? 'default' : 'secondary'}
-                        className="cursor-pointer transition-all hover:scale-105"
-                        onClick={() => handleTagFilter(tag)}
-                    >
-                        #{tag}
-                    </Badge>
-                ))}
-            </div>
-
-            {/* Publications */}
-            {loading ? (
-                <div className="flex justify-center py-12">
-                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-                </div>
-            ) : publications.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border py-16 text-center">
-                    <p className="text-lg font-medium text-muted-foreground">
-                        No hay publicaciones aún
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        ¡Sé el primero en publicar algo! 🎉
-                    </p>
-                </div>
-            ) : (
-                <div className="space-y-4">
-                    {publications.map((publication) => (
-                        <PublicationCard
-                            key={publication.id}
-                            publication={publication}
-                            currentUserId={user?.id}
-                            onLike={handleLike}
-                            onDelete={handleDelete}
-                        />
-                    ))}
-
-                    {/* Infinite scroll sentinel */}
-                    <div ref={sentinelRef} className="py-4 text-center">
-                        {loadingMore && (
-                            <div className="flex justify-center">
-                                <div className="h-6 w-6 animate-spin rounded-full border-3 border-primary border-t-transparent" />
-                            </div>
-                        )}
-                        {!hasMore && publications.length > PAGE_SIZE && (
-                            <p className="text-sm text-muted-foreground">No hay más publicaciones</p>
-                        )}
-                    </div>
-                </div>
+            {status === 'loading' && <FeedSkeleton />}
+            {publications.length === 0 && status === 'exhausted' && (
+                <EmptyState icon={UsersIcon} title="Aún no hay publicaciones" description="Comparte la primera con tu comunidad." action={<Button onClick={openComposer}>Publicar</Button>} />
             )}
-        </div>
+
+            {publications.map((publication, index) => (
+                <Fragment key={publication.id}>
+                    <PublicationCard publication={publication} onRemoved={handleRemoved} />
+                    {widgetAfter(index)}
+                </Fragment>
+            ))}
+
+            <div ref={sentinelRef} className="flex justify-center py-6 text-sm text-muted-foreground">
+                {status === 'fetching-more' && <Spinner className="size-5" />}
+                {status === 'exhausted' && publications.length > 0 && 'Ya viste todas las publicaciones'}
+                {status === 'error' && (
+                    <div className="text-center" role="alert">
+                        <p className="mb-2">No se pudieron cargar las publicaciones</p>
+                        <Button variant="outline" size="sm" onClick={() => fetchPage(nextPageRef.current)}>Reintentar</Button>
+                    </div>
+                )}
+            </div>
+        </>
     );
 }

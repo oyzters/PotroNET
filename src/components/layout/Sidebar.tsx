@@ -1,120 +1,88 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { EllipsisIcon, LogOutIcon, PlusIcon, UserIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-    HomeIcon,
-    UserIcon,
-    XIcon,
-    SearchIcon,
-    GraduationCapIcon,
-    BookOpenIcon,
-    MapIcon,
-    UsersIcon,
-    MessageCircleIcon,
-    BellIcon,
-    ChevronLeftIcon,
-    ChevronRightIcon,
-} from 'lucide-react';
+import { useComposer } from '@/contexts/ComposerContext';
+import { useUnread } from '@/contexts/UnreadContext';
+import { useRole } from '@/hooks/useRole';
+import { Wordmark } from '@/components/brand/Wordmark';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+import { CountBadge } from './CountBadge';
+import { CAMPUS_NAV, PRIMARY_NAV, SETTINGS_NAV, staffNav, type NavItem } from './navigation';
 
-interface SidebarProps {
-    isOpen: boolean;
-    onClose: () => void;
-    collapsed: boolean;
-    onToggleCollapse: () => void;
-}
+/** Menú de escritorio: solo iconos en pantallas medianas, con texto desde xl. */
+export function Sidebar() {
+    const { profile, signOut } = useAuth();
+    const { isModerator, isSudo } = useRole();
+    const { openComposer } = useComposer();
+    const unread = useUnread();
+    const navigate = useNavigate();
 
-const navItems = [
-    { to: '/feed', icon: HomeIcon, label: 'Feed' },
-    { to: '/search', icon: SearchIcon, label: 'Buscar' },
-    { to: '/professors', icon: GraduationCapIcon, label: 'Profesores' },
-    { to: '/tutoring', icon: BookOpenIcon, label: 'Tutorías' },
-    { to: '/roadmap', icon: MapIcon, label: 'Mapa Curricular' },
-    { to: '/friends', icon: UsersIcon, label: 'Amigos' },
-    { to: '/messages', icon: MessageCircleIcon, label: 'Mensajes' },
-    { to: '/notifications', icon: BellIcon, label: 'Notificaciones' },
-];
-
-export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: SidebarProps) {
-    const { profile } = useAuth();
-
-    const profileNav = profile
-        ? [{ to: `/profile/${profile.id}`, icon: UserIcon, label: 'Mi Perfil' }]
-        : [];
-
-    const allItems = [...navItems, ...profileNav];
-    const sidebarWidth = collapsed ? 'w-[72px]' : 'w-64';
+    const renderItem = (item: NavItem) => {
+        const count = item.badge ? unread[item.badge] : 0;
+        return (
+            <NavLink
+                key={item.to}
+                to={item.to}
+                title={item.label}
+                className={({ isActive }) => cn(
+                    'relative flex h-10 items-center gap-3 corner-cut transition-colors duration-150 max-xl:w-10 max-xl:justify-center xl:px-3',
+                    isActive ? 'bg-tint font-semibold text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                )}
+            >
+                <item.icon className="size-5 shrink-0" aria-hidden="true" />
+                <span className="max-xl:sr-only">{item.label}</span>
+                <CountBadge count={count} label="sin leer" className="max-xl:absolute max-xl:-right-1 max-xl:-top-1 xl:ml-auto" />
+            </NavLink>
+        );
+    };
 
     return (
-        <>
-            {/* Overlay for mobile */}
-            {isOpen && (
-                <div
-                    className="fixed inset-0 z-40 bg-black/50 md:hidden"
-                    onClick={onClose}
-                />
+        <aside className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col border-r px-4 py-4 md:flex xl:w-60 xl:px-3">
+            <Link to="/feed" className="mb-4 flex h-10 items-center max-xl:justify-center xl:px-3" aria-label="PotroNET, ir al inicio">
+                <img src="/favicon.svg" alt="" className="size-9 xl:hidden" />
+                <Wordmark className="h-6 max-xl:hidden" />
+            </Link>
+
+            <nav aria-label="Principal" className="scrollbar-hide -mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 py-0.5">
+                {PRIMARY_NAV.map(renderItem)}
+                {profile && renderItem({ to: `/profile/${profile.id}`, icon: UserIcon, label: 'Perfil' })}
+                <div className="my-2 shrink-0 border-t" />
+                {CAMPUS_NAV.map(renderItem)}
+                <div className="my-2 shrink-0 border-t" />
+                {[...staffNav(isModerator, isSudo), SETTINGS_NAV].map(renderItem)}
+            </nav>
+
+            <Button onClick={openComposer} className="mt-3 h-10 max-xl:w-10 max-xl:px-0" title="Crear">
+                <PlusIcon aria-hidden="true" />
+                <span className="max-xl:sr-only">Crear</span>
+            </Button>
+
+            {profile && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger className="mt-3 flex items-center gap-2.5 rounded-full p-1 text-left transition-colors hover:bg-accent max-xl:-mx-1 max-xl:justify-center" aria-label="Tu cuenta">
+                        <Avatar name={profile.full_name} url={profile.avatar_url} />
+                        <span className="min-w-0 flex-1 max-xl:hidden">
+                            <span className="block truncate text-sm font-semibold">{profile.full_name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{profile.career?.name ?? 'Tu cuenta'}</span>
+                        </span>
+                        <EllipsisIcon className="mr-2 size-4 shrink-0 text-muted-foreground max-xl:hidden" aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent side="top" align="start" className="w-56">
+                        <DropdownMenuItem onClick={() => navigate(`/profile/${profile.id}`)}>
+                            <UserIcon /> Ver mi perfil
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onClick={async () => { await signOut(); navigate('/'); }}>
+                            <LogOutIcon /> Cerrar sesión
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             )}
-
-            {/* Sidebar */}
-            <aside
-                className={`fixed left-0 top-16 z-40 h-[calc(100vh-4rem)] ${sidebarWidth} transform border-r border-border bg-background transition-all duration-200 ease-in-out md:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
-            >
-                <div className="flex h-full flex-col p-2">
-                    {/* Close button for mobile */}
-                    <div className="mb-2 flex justify-end md:hidden">
-                        <Button variant="ghost" size="icon" onClick={onClose}>
-                            <XIcon className="h-5 w-5" />
-                        </Button>
-                    </div>
-
-                    {/* Collapse toggle - desktop only */}
-                    <div className="mb-2 hidden justify-end md:flex">
-                        <button
-                            onClick={onToggleCollapse}
-                            title={collapsed ? 'Expandir menú' : 'Colapsar menú'}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                        >
-                            {collapsed
-                                ? <ChevronRightIcon className="h-4 w-4" />
-                                : <ChevronLeftIcon className="h-4 w-4" />
-                            }
-                        </button>
-                    </div>
-
-                    {/* Navigation */}
-                    <nav className="flex flex-col gap-1 overflow-y-auto">
-                        {allItems.map((item) => (
-                            <NavLink
-                                key={item.to}
-                                to={item.to}
-                                onClick={onClose}
-                                title={collapsed ? item.label : undefined}
-                                className={({ isActive }) =>
-                                    `flex items-center rounded-lg px-2 py-2.5 text-sm font-medium transition-colors ${collapsed ? 'justify-center' : 'gap-3 px-3'} ${isActive
-                                        ? 'bg-primary/10 text-primary'
-                                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                                    }`
-                                }
-                            >
-                                <item.icon className="h-5 w-5 shrink-0" />
-                                {!collapsed && <span>{item.label}</span>}
-                            </NavLink>
-                        ))}
-                    </nav>
-
-                    {/* Career info - only visible when expanded */}
-                    {!collapsed && profile?.career && (
-                        <div className="mt-auto rounded-lg border border-border bg-card p-4">
-                            <p className="text-xs font-medium text-muted-foreground">Mi Carrera</p>
-                            <p className="mt-1 text-sm font-semibold text-foreground">
-                                {profile.career.name}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                                Semestre {profile.semester}
-                            </p>
-                        </div>
-                    )}
-                </div>
-            </aside>
-        </>
+        </aside>
     );
 }

@@ -1,206 +1,166 @@
-import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeftIcon, CloudOffIcon, FlagIcon, GraduationCapIcon, MessageSquareIcon, StarIcon } from 'lucide-react';
+import { Traces } from '@/components/brand/Traces';
+import { ReportSheet } from '@/components/feed/ReportSheet';
+import { reviewCount } from '@/components/professors/Rating';
+import { ReviewSheet, type Review } from '@/components/professors/ReviewSheet';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import {
-    StarIcon, GraduationCapIcon, ArrowLeftIcon, CheckIcon, XIcon,
-} from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Input } from '@/components/ui/input';
+import { Sheet } from '@/components/ui/Sheet';
+import { ListSkeleton } from '@/components/ui/Skeleton';
+import { Spinner } from '@/components/ui/Spinner';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { api, ApiError } from '@/lib/api';
+import { fullDate, timeAgo } from '@/lib/time';
+import type { Professor } from './ProfessorsPage';
 
-interface Career { id: string; name: string }
-interface Professor {
-    id: string; full_name: string; department: string; avg_rating: number;
-    total_reviews: number; career: Career | null;
-}
-interface Review {
-    id: string; teaching_quality: number; clarity: number; student_treatment: number;
-    exam_difficulty: number; overall_rating: number; qualities: string[];
-    weaknesses: string[]; comment: string; subject_name: string; created_at: string;
-}
-
-const QUALITIES = ['explica claramente', 'domina la materia', 'accesible para dudas', 'clases dinámicas', 'puntual', 'justo al evaluar', 'motiva al estudiante', 'material de apoyo'];
-const WEAKNESSES_LIST = ['evalúa muy difícil', 'poca disponibilidad', 'mala organización', 'clases aburridas', 'impuntual', 'injusto al calificar', 'no responde dudas', 'material insuficiente'];
+type Count = [string, number];
+interface Detail { professor: Professor; reviews: Review[]; aggregated: { topQualities: Count[]; topWeaknesses: Count[] } }
+interface Loaded { id: string; detail: Detail | null; mine: Review | null; missing?: boolean }
 
 export function ProfessorDetailPage() {
-    const { id } = useParams<{ id: string }>();
+    const { id = '' } = useParams();
     const { session } = useAuth();
-    const [professor, setProfessor] = useState<Professor | null>(null);
-    const [reviews, setReviews] = useState<Review[]>([]);
-    const [topQualities, setTopQualities] = useState<[string, number][]>([]);
-    const [topWeaknesses, setTopWeaknesses] = useState<[string, number][]>([]);
-    const [loading, setLoading] = useState(true);
+    const token = session?.access_token;
+    const navigate = useNavigate();
+    const [loaded, setLoaded] = useState<Loaded | null>(null);
+    const [panel, setPanel] = useState<'review' | 'nickname' | null>(null);
+    const [reported, setReported] = useState<string | null>(null);
 
-    // Review form
-    const [showForm, setShowForm] = useState(false);
-    const [ratings, setRatings] = useState({ teaching_quality: 0, clarity: 0, student_treatment: 0, exam_difficulty: 0 });
-    const [selectedQualities, setSelectedQualities] = useState<string[]>([]);
-    const [selectedWeaknesses, setSelectedWeaknesses] = useState<string[]>([]);
-    const [comment, setComment] = useState('');
-    const [subjectName, setSubjectName] = useState('');
-    const [submitting, setSubmitting] = useState(false);
+    const load = useCallback(() => {
+        if (!token) return;
+        Promise.all([
+            api<Detail>(`/professors/${id}`, { token }),
+            api<{ review: Review | null }>(`/professors/reviews?professor_id=${id}`, { token }),
+        ])
+            .then(([detail, { review }]) => setLoaded({ id, detail, mine: review }))
+            .catch(e => setLoaded({ id, detail: null, mine: null, missing: e instanceof ApiError && [400, 404].includes(e.status) }));
+    }, [id, token]);
+    useEffect(load, [load]);
 
-    useEffect(() => {
-        const fetchData = async () => {
-            if (!session?.access_token || !id) return;
-            setLoading(true);
-            try {
-                const data = await api<{ professor: Professor; reviews: Review[]; aggregated: { topQualities: [string, number][]; topWeaknesses: [string, number][] } }>(`/professors/${id}`, { token: session.access_token });
-                setProfessor(data.professor);
-                setReviews(data.reviews);
-                setTopQualities(data.aggregated.topQualities);
-                setTopWeaknesses(data.aggregated.topWeaknesses);
-            } catch { /* silent */ } finally { setLoading(false); }
-        };
-        fetchData();
-    }, [id, session?.access_token]);
-
-    const handleSubmit = async () => {
-        if (!session?.access_token) return;
-        setSubmitting(true);
-        try {
-            await api('/professors/reviews', {
-                method: 'POST', token: session.access_token,
-                body: JSON.stringify({ professor_id: id, ...ratings, qualities: selectedQualities, weaknesses: selectedWeaknesses, comment, subject_name: subjectName }),
-            });
-            // Refresh data
-            const data = await api<{ professor: Professor; reviews: Review[]; aggregated: { topQualities: [string, number][]; topWeaknesses: [string, number][] } }>(`/professors/${id}`, { token: session.access_token });
-            setProfessor(data.professor);
-            setReviews(data.reviews);
-            setTopQualities(data.aggregated.topQualities);
-            setTopWeaknesses(data.aggregated.topWeaknesses);
-            setShowForm(false);
-        } catch { /* silent */ } finally { setSubmitting(false); }
-    };
-
-    const StarRating = ({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) => (
-        <div className="flex items-center justify-between">
-            <span className="text-sm">{label}</span>
-            <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map(i => (
-                    <button key={i} type="button" onClick={() => onChange(i)} className="transition-transform hover:scale-110">
-                        <StarIcon className={`h-6 w-6 ${i <= value ? 'fill-amber-500 text-amber-500' : 'text-muted-foreground/30'}`} />
-                    </button>
-                ))}
-            </div>
-        </div>
+    const back = <Button variant="ghost" size="icon" className="-ml-2" onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/professors')} aria-label="Volver"><ArrowLeftIcon /></Button>;
+    if (loaded?.id !== id) return <><div className="flex h-14 items-center px-4">{back}</div><ListSkeleton count={5} /></>;
+    if (!loaded.detail) return (
+        <>
+            <div className="flex h-14 items-center px-4">{back}</div>
+            {loaded.missing
+                ? <EmptyState icon={GraduationCapIcon} title="No encontramos ese perfil" description="Puede que ya no esté en la lista." />
+                : <EmptyState icon={CloudOffIcon} title="No se pudo cargar" description="Revisa tu conexión." action={<Button variant="outline" onClick={load}>Reintentar</Button>} />}
+        </>
     );
 
-    const toggleItem = (list: string[], setList: (v: string[]) => void, item: string) => {
-        setList(list.includes(item) ? list.filter(i => i !== item) : [...list, item]);
-    };
-
-    if (loading) return <div className="flex justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
-    if (!professor) return <div className="py-20 text-center"><p className="text-muted-foreground">Profesor no encontrado</p></div>;
+    const { detail: { professor, reviews, aggregated }, mine } = loaded;
+    const rated = professor.total_reviews > 0;
 
     return (
-        <div className="space-y-6">
-            <Link to="/professors" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeftIcon className="h-4 w-4" /> Volver</Link>
-
-            {/* Header */}
-            <Card>
-                <CardContent className="py-6">
-                    <div className="flex items-start gap-4">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10"><GraduationCapIcon className="h-8 w-8 text-primary" /></div>
-                        <div className="flex-1">
-                            <h1 className="text-2xl font-bold">{professor.full_name}</h1>
-                            {professor.department && <p className="text-muted-foreground">{professor.department}</p>}
-                            {professor.career && <Badge variant="secondary" className="mt-1">{professor.career.name}</Badge>}
-                            <div className="mt-3 flex items-center gap-3">
-                                <div className="flex">{[1, 2, 3, 4, 5].map(i => <StarIcon key={i} className={`h-5 w-5 ${i <= Math.round(professor.avg_rating) ? 'fill-amber-500 text-amber-500' : 'text-muted-foreground/30'}`} />)}</div>
-                                <span className="text-xl font-bold">{Number(professor.avg_rating).toFixed(1)}</span>
-                                <span className="text-sm text-muted-foreground">({professor.total_reviews} evaluaciones)</span>
-                            </div>
+        <>
+            <header className="relative overflow-hidden bg-cobalt px-4 pb-6 pt-2 text-white">
+                <Traces seed={professor.id} height={220} className="text-cobalt-line/50" />
+                <div className="relative">
+                    <Button variant="ghost" size="icon" className="-ml-2 text-white hover:bg-white/15 hover:text-white" onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/professors')} aria-label="Volver"><ArrowLeftIcon /></Button>
+                    <div className="mt-2 flex items-end justify-between gap-4">
+                        <div className="min-w-0">
+                            <h1 className="font-display text-3xl text-balance">{professor.full_name}</h1>
+                            {professor.nickname && <p className="mt-1 font-semibold text-electric">«{professor.nickname}»</p>}
+                            <p className="mt-1 text-white/85">{[professor.career?.name, professor.department].filter(Boolean).join(' · ') || 'Sin departamento'}</p>
                         </div>
-                        <Button onClick={() => setShowForm(!showForm)}>{showForm ? 'Cancelar' : 'Evaluar'}</Button>
+                        <p className="shrink-0 text-right">
+                            <span className="block font-display text-6xl tabular-nums leading-none">{rated ? Number(professor.avg_rating).toFixed(1) : '–'}</span>
+                            <span className="text-sm text-white/85">{rated ? `de 5, ${reviewCount(professor.total_reviews)}` : 'Sin reseñas'}</span>
+                        </p>
                     </div>
-                </CardContent>
-            </Card>
+                </div>
+            </header>
 
-            {/* Review form */}
-            {showForm && (
-                <Card className="border-primary/30">
-                    <CardHeader><CardTitle className="text-base">Tu evaluación (anónima)</CardTitle></CardHeader>
-                    <CardContent className="space-y-4">
-                        <input placeholder="Materia (opcional)" value={subjectName} onChange={(e) => setSubjectName(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
-                        <div className="space-y-3 rounded-lg border border-border p-4">
-                            <StarRating label="Calidad de enseñanza" value={ratings.teaching_quality} onChange={v => setRatings(r => ({ ...r, teaching_quality: v }))} />
-                            <StarRating label="Claridad al explicar" value={ratings.clarity} onChange={v => setRatings(r => ({ ...r, clarity: v }))} />
-                            <StarRating label="Trato con estudiantes" value={ratings.student_treatment} onChange={v => setRatings(r => ({ ...r, student_treatment: v }))} />
-                            <StarRating label="Dificultad de evaluaciones" value={ratings.exam_difficulty} onChange={v => setRatings(r => ({ ...r, exam_difficulty: v }))} />
-                        </div>
-                        <div>
-                            <p className="mb-2 text-sm font-medium text-emerald-500">Cualidades</p>
-                            <div className="flex flex-wrap gap-2">{QUALITIES.map(q => (
-                                <Badge key={q} variant={selectedQualities.includes(q) ? 'default' : 'secondary'} className="cursor-pointer" onClick={() => toggleItem(selectedQualities, setSelectedQualities, q)}>
-                                    {selectedQualities.includes(q) && <CheckIcon className="mr-1 h-3 w-3" />}{q}
-                                </Badge>
-                            ))}</div>
-                        </div>
-                        <div>
-                            <p className="mb-2 text-sm font-medium text-red-400">Debilidades</p>
-                            <div className="flex flex-wrap gap-2">{WEAKNESSES_LIST.map(w => (
-                                <Badge key={w} variant={selectedWeaknesses.includes(w) ? 'destructive' : 'secondary'} className="cursor-pointer" onClick={() => toggleItem(selectedWeaknesses, setSelectedWeaknesses, w)}>
-                                    {selectedWeaknesses.includes(w) && <XIcon className="mr-1 h-3 w-3" />}{w}
-                                </Badge>
-                            ))}</div>
-                        </div>
-                        <Textarea placeholder="Comentario (opcional)" value={comment} onChange={e => setComment(e.target.value)} maxLength={500} />
-                        <Button onClick={handleSubmit} disabled={submitting || Object.values(ratings).some(v => v === 0)}>
-                            {submitting ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" /> : 'Enviar Evaluación'}
-                        </Button>
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* Aggregated info */}
-            <div className="grid gap-4 md:grid-cols-2">
-                {topQualities.length > 0 && (
-                    <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><CheckIcon className="h-5 w-5 text-emerald-500" /> Cualidades destacadas</CardTitle></CardHeader>
-                        <CardContent>
-                            <div className="space-y-2">{topQualities.map(([q, count]) => (
-                                <div key={q} className="flex items-center justify-between"><span className="text-sm">{q}</span><Badge variant="secondary">{count}</Badge></div>
-                            ))}</div>
-                        </CardContent>
-                    </Card>
-                )}
-                {topWeaknesses.length > 0 && (
-                    <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><XIcon className="h-5 w-5 text-red-400" /> Debilidades mencionadas</CardTitle></CardHeader>
-                        <CardContent>
-                            <div className="space-y-2">{topWeaknesses.map(([w, count]) => (
-                                <div key={w} className="flex items-center justify-between"><span className="text-sm">{w}</span><Badge variant="secondary">{count}</Badge></div>
-                            ))}</div>
-                        </CardContent>
-                    </Card>
-                )}
+            <div className="flex flex-wrap gap-2 border-b px-4 py-4">
+                <Button onClick={() => setPanel('review')}><StarIcon /> {mine ? 'Editar tu reseña' : 'Escribir reseña'}</Button>
+                <Button variant="outline" onClick={() => setPanel('nickname')}>Sugerir apodo</Button>
             </div>
 
-            {/* Reviews */}
-            <Card>
-                <CardHeader><CardTitle className="text-base">Evaluaciones ({reviews.length})</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                    {reviews.length === 0 ? (
-                        <p className="py-8 text-center text-muted-foreground">Aún no hay evaluaciones. ¡Sé el primero!</p>
-                    ) : reviews.map(r => (
-                        <div key={r.id} className="rounded-lg border border-border p-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1">{[1, 2, 3, 4, 5].map(i => <StarIcon key={i} className={`h-4 w-4 ${i <= Math.round(r.overall_rating) ? 'fill-amber-500 text-amber-500' : 'text-muted-foreground/30'}`} />)}</div>
-                                <span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString('es-MX')}</span>
-                            </div>
-                            {r.subject_name && <p className="mt-1 text-xs text-primary">Materia: {r.subject_name}</p>}
-                            {r.comment && <p className="mt-2 text-sm">{r.comment}</p>}
-                            <div className="mt-2 flex flex-wrap gap-1">
-                                {r.qualities?.map(q => <Badge key={q} variant="secondary" className="text-emerald-500">{q}</Badge>)}
-                                {r.weaknesses?.map(w => <Badge key={w} variant="secondary" className="text-red-400">{w}</Badge>)}
-                            </div>
-                        </div>
-                    ))}
-                </CardContent>
-            </Card>
-        </div>
+            {(aggregated.topQualities.length > 0 || aggregated.topWeaknesses.length > 0) && (
+                <div className="grid gap-6 border-b px-4 py-5 sm:grid-cols-2">
+                    <Mentions title="Lo bueno" items={aggregated.topQualities} total={reviews.length} bar="bg-success" />
+                    <Mentions title="Lo que puede mejorar" items={aggregated.topWeaknesses} total={reviews.length} bar="bg-warning" />
+                </div>
+            )}
+
+            <section aria-labelledby="reviews-title">
+                <h2 id="reviews-title" className="px-4 pt-5 font-display text-xl">Reseñas</h2>
+                {reviews.length === 0
+                    ? <EmptyState icon={MessageSquareIcon} title="Aún no hay reseñas" description="Si ya te dio clase, la tuya ayuda a quien viene." />
+                    : <ul>{reviews.map(review => <ReviewItem key={review.id} review={review} mine={review.id === mine?.id} onReport={() => setReported(review.id)} />)}</ul>}
+            </section>
+
+            {panel === 'review' && <ReviewSheet open onOpenChange={open => { if (!open) setPanel(null); }} professorId={id} current={mine} onSaved={load} />}
+            {panel === 'nickname' && <NicknameSheet professorId={id} onClose={() => setPanel(null)} />}
+            <ReportSheet open={!!reported} onOpenChange={open => { if (!open) setReported(null); }} type="review" targetId={reported ?? ''} />
+        </>
+    );
+}
+
+function Mentions({ title, items, total, bar }: { title: string; items: Count[]; total: number; bar: string }) {
+    if (items.length === 0) return null;
+    return (
+        <section>
+            <h2 className="mb-3 font-semibold">{title}</h2>
+            <ul className="space-y-3">
+                {items.map(([label, count]) => (
+                    <li key={label}>
+                        <p className="flex justify-between gap-3 text-sm"><span className="first-letter:uppercase">{label}</span><span className="tabular-nums text-muted-foreground">{count} de {total}</span></p>
+                        <div className="mt-1 h-1.5 rounded-full bg-muted"><div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.min(100, (count / total) * 100)}%` }} /></div>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+function ReviewItem({ review, mine, onReport }: { review: Review; mine: boolean; onReport: () => void }) {
+    const tags = [...review.qualities ?? [], ...review.weaknesses ?? []];
+    return (
+        <li className="border-b px-4 py-4">
+            <div className="flex items-center gap-2 text-sm">
+                <span className="flex items-center gap-1 text-base font-semibold tabular-nums"><StarIcon className="size-4 fill-rating text-rating" aria-hidden="true" />{Number(review.overall_rating).toFixed(1)}</span>
+                {review.subject_name && <span className="truncate font-medium">{review.subject_name}</span>}
+                <time dateTime={review.created_at} title={fullDate(review.created_at)} className="shrink-0 text-muted-foreground">{timeAgo(review.created_at)}</time>
+                {mine
+                    ? <span className="ml-auto rounded-md bg-tint px-1.5 py-0.5 text-xs font-medium text-primary">Tu reseña</span>
+                    : <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" onClick={onReport} aria-label="Reportar reseña"><FlagIcon /></Button>}
+            </div>
+            {review.comment && <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{review.comment}</p>}
+            {tags.length > 0 && <p className="mt-2 text-sm text-muted-foreground first-letter:uppercase">{tags.join(', ')}</p>}
+        </li>
+    );
+}
+
+function NicknameSheet({ professorId, onClose }: { professorId: string; onClose: () => void }) {
+    const { session } = useAuth();
+    const toast = useToast();
+    const [nickname, setNickname] = useState('');
+    const [sending, setSending] = useState(false);
+
+    const submit = async (e: FormEvent) => {
+        e.preventDefault();
+        setSending(true);
+        try {
+            await api(`/professors/${professorId}/nickname-suggestions`, { method: 'POST', token: session?.access_token, body: JSON.stringify({ nickname }) });
+            toast.success('Sugerencia enviada. La revisamos antes de mostrarla.');
+            onClose();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'No se pudo enviar la sugerencia');
+            setSending(false);
+        }
+    };
+
+    return (
+        <Sheet open onOpenChange={open => { if (!open) onClose(); }} title="Sugerir apodo" description="¿Cómo le dicen en clase? Lo revisamos antes de mostrarlo." size="sm" busy={sending}>
+            <form onSubmit={submit} className="space-y-3 p-4">
+                <Input value={nickname} onChange={e => setNickname(e.target.value)} maxLength={40} aria-label="Apodo" autoFocus />
+                <Button type="submit" className="w-full" disabled={sending || !nickname.trim()}>{sending ? <Spinner /> : 'Enviar sugerencia'}</Button>
+            </form>
+        </Sheet>
     );
 }
