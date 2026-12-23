@@ -13,7 +13,7 @@ interface ModerationModalProps {
     onConfirm: (category: ModerationCategory, reason: string) => Promise<void>;
     contentPreview: string;
     authorName: string;
-    kind?: 'publicación' | 'comentario';
+    kind?: 'publicación' | 'comentario' | 'reseña';
 }
 
 export function ModerationModal({ isOpen, onClose, onConfirm, contentPreview, authorName, kind = 'publicación' }: ModerationModalProps) {

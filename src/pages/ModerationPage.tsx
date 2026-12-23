@@ -31,6 +31,13 @@ interface Report {
 interface Overview { stats: { pendingReports: number; actionsToday: number; activeWarnings: number }; recentActions: ModerationAction[] }
 
 const TYPES: Record<ReportType, string> = { publication: 'Publicación', comment: 'Comentario', user: 'Perfil', review: 'Reseña' };
+/** Lo que se puede retirar: su ruta en la API y cómo se nombra. */
+const REMOVABLE = {
+    publication: { path: 'publications', kind: 'publicación' },
+    comment: { path: 'comments', kind: 'comentario' },
+    review: { path: 'reviews', kind: 'reseña' },
+} as const;
+const removable = (type: ReportType) => type === 'user' ? null : REMOVABLE[type];
 const TABS = [{ id: 'reports', label: 'Reportes' }, { id: 'activity', label: 'Actividad' }] as const;
 type Tab = typeof TABS[number]['id'];
 
@@ -64,7 +71,7 @@ export function ModerationPage() {
 
     const remove = async (category: ModerationCategory, reason: string) => {
         const { report } = acting!;
-        await api(`/moderation/${report.report_type === 'comment' ? 'comments' : 'publications'}/${report.target_id}/remove`, { method: 'POST', token, body: JSON.stringify({ category, reason }) });
+        await api(`/moderation/${removable(report.report_type)!.path}/${report.target_id}/remove`, { method: 'POST', token, body: JSON.stringify({ category, reason }) });
         // La API ya atendió todos los reportes sobre lo mismo
         list.reload();
         refresh();
@@ -105,7 +112,7 @@ export function ModerationPage() {
                                 {report.description && <p className="mt-2 [overflow-wrap:anywhere]">{report.description}</p>}
                                 <Target report={report} />
                                 <div className="mt-3 flex flex-wrap gap-1.5 *:px-3">
-                                    {report.target && ['publication', 'comment'].includes(report.report_type) && <Button size="sm" variant="destructive" onClick={() => setActing({ kind: 'remove', report })}>Retirar</Button>}
+                                    {report.target && removable(report.report_type) && <Button size="sm" variant="destructive" onClick={() => setActing({ kind: 'remove', report })}>Retirar</Button>}
                                     {report.target?.author && <Button size="sm" variant="outline" onClick={() => setActing({ kind: 'warn', report })}>Advertir</Button>}
                                     <Button size="sm" variant="outline" disabled={saving === report.id} onClick={() => resolve(report, 'resolved')}>Atendido</Button>
                                     <Button size="sm" variant="ghost" disabled={saving === report.id} onClick={() => resolve(report, 'dismissed')}>Descartar</Button>
@@ -119,7 +126,7 @@ export function ModerationPage() {
                     : <EmptyState icon={HistoryIcon} title="Sin actividad reciente" />)}
             </div>
 
-            {acting?.kind === 'remove' && <ModerationModal isOpen onClose={() => setActing(null)} onConfirm={remove} kind={acting.report.report_type === 'comment' ? 'comentario' : 'publicación'} contentPreview={acting.report.target?.text ?? ''} authorName={acting.report.target?.author?.full_name ?? 'La persona'} />}
+            {acting?.kind === 'remove' && <ModerationModal isOpen onClose={() => setActing(null)} onConfirm={remove} kind={removable(acting.report.report_type)!.kind} contentPreview={acting.report.target?.text ?? ''} authorName={acting.report.target?.author?.full_name ?? 'Quien la escribió'} />}
             {acting?.kind === 'warn' && <WarnUserModal isOpen onClose={() => setActing(null)} onConfirm={warn} userName={acting.report.target?.author?.full_name ?? ''} />}
         </>
     );

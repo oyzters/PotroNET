@@ -11,7 +11,7 @@ export function CategoryPicker({ value, onChange }: CategoryPickerProps) {
     return (
         <fieldset>
             <legend className="mb-2 text-sm font-semibold">¿Qué está pasando?</legend>
-            <div className="divide-y rounded-xl border">
+            <div className="divide-y overflow-hidden rounded-xl border">
                 {MODERATION_CATEGORIES.map(category => (
                     <label key={category.value} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 has-checked:bg-accent">
                         <span className="min-w-0 flex-1">

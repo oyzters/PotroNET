@@ -13,6 +13,8 @@ export interface ModerationAction {
 export const ACTIONS: Record<string, string> = {
     delete_publication: 'retiró una publicación de',
     delete_comment: 'retiró un comentario de',
+    delete_review: 'retiró una reseña',
+    send_notice: 'mandó un aviso',
     warn_user: 'le envió una advertencia a',
     ban_user: 'suspendió a',
     unban_user: 'reactivó a',
