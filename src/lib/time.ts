@@ -15,3 +15,18 @@ export function timeAgo(dateStr: string): string {
 export function fullDate(dateStr: string): string {
     return new Date(dateStr).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
 }
+
+export function clockTime(dateStr: string): string {
+    return new Date(dateStr).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+}
+
+/** «Hoy», «Ayer» o «martes, 14 de marzo». */
+export function dayLabel(dateStr: string): string {
+    const date = new Date(dateStr);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return 'Hoy';
+    if (date.toDateString() === yesterday.toDateString()) return 'Ayer';
+    return date.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) });
+}

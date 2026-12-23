@@ -6,51 +6,18 @@ const OFFLINE_HTML = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sin conexión — PotroNET</title>
+  <title>Sin conexión | PotroNET</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: #0a0a0a;
-      color: #fff;
-      font-family: system-ui, sans-serif;
-      text-align: center;
-      padding: 2rem;
-    }
-    .orb {
-      position: fixed;
-      border-radius: 50%;
-      filter: blur(80px);
-      pointer-events: none;
-      opacity: 0.4;
-    }
-    .orb-1 { width: 300px; height: 300px; background: #3b82f6; top: -100px; left: -100px; }
-    .orb-2 { width: 250px; height: 250px; background: #8b5cf6; bottom: -80px; right: -80px; }
-    .icon { font-size: 4rem; margin-bottom: 1.5rem; }
-    h1 { font-size: 1.75rem; font-weight: 800; margin-bottom: 0.75rem; }
-    p { color: #888; font-size: 1rem; margin-bottom: 2rem; max-width: 320px; }
-    button {
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      color: #fff;
-      border: none;
-      padding: 0.75rem 2rem;
-      border-radius: 9999px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
+    * { margin: 0; box-sizing: border-box; }
+    body { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 2rem; background: #0b4fd6; color: #fff; font-family: system-ui, sans-serif; }
+    h1 { font-size: 2.25rem; font-weight: 800; font-style: italic; }
+    p { margin: 0.75rem 0 2rem; max-width: 34ch; font-size: 1.125rem; line-height: 1.5; }
+    button { align-self: flex-start; min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: 10px 4px; corner-shape: bevel round; background: #fff; color: #0c1a33; font: 600 1rem system-ui, sans-serif; cursor: pointer; }
   </style>
 </head>
 <body>
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
-  <div class="icon">📡</div>
   <h1>Sin conexión</h1>
-  <p>PotroNET necesita conexión a internet para funcionar. Conéctate e inténtalo de nuevo.</p>
+  <p>No hay internet en este momento. Revisa tu red y vuelve a intentar.</p>
   <button onclick="location.reload()">Reintentar</button>
 </body>
 </html>`;

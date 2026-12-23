@@ -18,6 +18,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
     return lazy(() => load().then(module => ({ default: module[name] })));
 }
 const RegisterPage = page(() => import('@/pages/RegisterPage'), 'RegisterPage');
+const PostPage = page(() => import('@/pages/PostPage'), 'PostPage');
 const ProfilePage = page(() => import('@/pages/ProfilePage'), 'ProfilePage');
 const TermsPage = page(() => import('@/pages/TermsPage'), 'TermsPage');
 const PrivacyPage = page(() => import('@/pages/PrivacyPage'), 'PrivacyPage');
@@ -33,7 +34,6 @@ const FriendsPage = page(() => import('@/pages/FriendsPage'), 'FriendsPage');
 const MessagesPage = page(() => import('@/pages/MessagesPage'), 'MessagesPage');
 const NotificationsPage = page(() => import('@/pages/NotificationsPage'), 'NotificationsPage');
 const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
-const NotificationSettingsPage = page(() => import('@/pages/NotificationSettingsPage'), 'NotificationSettingsPage');
 const OnboardingPage = page(() => import('@/pages/OnboardingPage'), 'OnboardingPage');
 const ForgotPasswordPage = page(() => import('@/pages/ForgotPasswordPage'), 'ForgotPasswordPage');
 const ResetPasswordPage = page(() => import('@/pages/ResetPasswordPage'), 'ResetPasswordPage');
@@ -104,9 +104,10 @@ function AppRoutes() {
 
                 <Route element={<RequireSession />}>
                     <Route path="/onboarding" element={<OnboardingPage />} />
-                    <Route path="/messages" element={<MessagesPage />} />
-                    <Route path="/messages/:userId" element={<MessagesPage />} />
                     <Route element={<AppLayout />}>
+                        <Route path="/messages" element={<MessagesPage />} />
+                        <Route path="/messages/:userId" element={<MessagesPage />} />
+                        <Route path="/post/:id" element={<PostPage />} />
                         <Route path="/feed" element={<FeedPage />} />
                         <Route path="/profile/:id" element={<ProfilePage />} />
                         <Route path="/search" element={<SearchPage />} />
@@ -120,7 +121,8 @@ function AppRoutes() {
                         <Route path="/resources" element={<ResourcesPage />} />
                         <Route path="/rankings" element={<RankingPage />} />
                         <Route path="/settings" element={<SettingsPage />} />
-                        <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
+                        {/* Los correos enlazan aquí */}
+                        <Route path="/settings/notifications" element={<Navigate to="/settings" replace />} />
                         <Route path="/moderation" element={<RequireRole role="moderator"><ModerationPage /></RequireRole>} />
                         <Route path="/sudo-tools" element={<RequireRole role="sudo"><SudoToolsPage /></RequireRole>} />
                     </Route>

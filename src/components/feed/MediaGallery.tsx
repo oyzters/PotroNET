@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Dialog } from 'radix-ui';
-import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { Lightbox } from '@/components/ui/Lightbox';
 import { cn } from '@/lib/utils';
 import type { PublicationMedia } from '@/types/feed';
 import { FeedVideo } from './FeedVideo';
@@ -58,38 +58,7 @@ export function MediaGallery({ items, authorName }: { items: PublicationMedia[];
                 </>
             )}
 
-            <Dialog.Root open={zoomed} onOpenChange={setZoomed}>
-                <Dialog.Portal>
-                    <Dialog.Overlay className="fixed inset-0 z-[110] bg-black/90" />
-                    <Dialog.Content
-                        aria-describedby={undefined}
-                        className="fixed inset-0 z-[111] flex items-center justify-center outline-none"
-                        onClick={() => setZoomed(false)}
-                        onKeyDown={e => {
-                            if (e.key === 'ArrowRight') setIndex(i => Math.min(i + 1, items.length - 1));
-                            if (e.key === 'ArrowLeft') setIndex(i => Math.max(i - 1, 0));
-                        }}
-                    >
-                        <Dialog.Title className="sr-only">{label(index)}</Dialog.Title>
-                        {items[index]?.type === 'video'
-                            ? <video src={items[index].url} controls autoPlay playsInline className="max-h-[92dvh] max-w-[96vw]" onClick={e => e.stopPropagation()} />
-                            : <img src={items[index]?.url} alt={label(index)} className="max-h-[92dvh] max-w-[96vw] object-contain" />}
-                        <Dialog.Close aria-label="Cerrar" className="absolute right-3 flex size-11 items-center justify-center rounded-full bg-black/60 text-white" style={{ top: 'max(0.75rem, env(safe-area-inset-top))' }}>
-                            <XIcon className="size-6" />
-                        </Dialog.Close>
-                        {index > 0 && (
-                            <button type="button" aria-label="Anterior" onClick={e => { e.stopPropagation(); setIndex(index - 1); }} className={cn(ARROW, 'left-3 flex')}>
-                                <ChevronLeftIcon className="size-5" />
-                            </button>
-                        )}
-                        {index < items.length - 1 && (
-                            <button type="button" aria-label="Siguiente" onClick={e => { e.stopPropagation(); setIndex(index + 1); }} className={cn(ARROW, 'right-3 flex')}>
-                                <ChevronRightIcon className="size-5" />
-                            </button>
-                        )}
-                    </Dialog.Content>
-                </Dialog.Portal>
-            </Dialog.Root>
+            {zoomed && <Lightbox items={items} index={index} onIndexChange={setIndex} label={label} onClose={() => setZoomed(false)} />}
         </div>
     );
 }

@@ -29,7 +29,7 @@ export function Avatar({ name, url, size = 'md', className }: AvatarProps) {
     return (
         <span
             className={cn(
-                'inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-tint font-semibold text-primary',
+                'inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] font-semibold text-primary',
                 SIZES[size],
                 className,
             )}

@@ -1,7 +1,7 @@
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    BanIcon, CopyIcon, EllipsisIcon, FlagIcon, HeartIcon, MessageCircleIcon, PencilIcon, Trash2Icon, TriangleAlertIcon,
+    BanIcon, CopyIcon, EllipsisIcon, FlagIcon, HeartIcon, LinkIcon, MessageCircleIcon, PencilIcon, Trash2Icon, TriangleAlertIcon,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
@@ -22,7 +22,7 @@ import { splitHashtags } from '@/lib/hashtags';
 import { fullDate, timeAgo } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import type { Publication } from '@/types/feed';
-import { CommentsSheet } from './CommentsSheet';
+import { CommentsSheet, InlineComments } from './Comments';
 import { EditPublicationSheet } from './EditPublicationSheet';
 import { LikersSheet } from './LikersSheet';
 import { MediaGallery } from './MediaGallery';
@@ -37,9 +37,11 @@ interface PublicationCardProps {
     publication: Publication;
     /** La publicación ya no existe: quien la lista debe quitarla. */
     onRemoved?: (id: string) => void;
+    /** En su propia página los comentarios van debajo y no en una hoja. */
+    standalone?: boolean;
 }
 
-export const PublicationCard = memo(function PublicationCard({ publication, onRemoved }: PublicationCardProps) {
+export const PublicationCard = memo(function PublicationCard({ publication, onRemoved, standalone }: PublicationCardProps) {
     const { session, user } = useAuth();
     const { isModerator, canBan } = useRole();
     const { settings } = useSettings();
@@ -48,6 +50,7 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
     const { author } = publication;
     const isOwner = user?.id === author.id;
 
+    const commentRef = useRef<HTMLInputElement>(null);
     const [panel, setPanel] = useState<OpenPanel>(null);
     const [busy, setBusy] = useState(false);
     const [content, setContent] = useState(publication.content);
@@ -86,6 +89,15 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
         try {
             await navigator.clipboard.writeText(content);
             toast.success('Texto copiado');
+        } catch {
+            toast.error('Tu navegador no permitió copiar');
+        }
+    };
+
+    const copyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(`${location.origin}/post/${publication.id}`);
+            toast.success('Enlace copiado');
         } catch {
             toast.error('Tu navegador no permitió copiar');
         }
@@ -130,7 +142,14 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
         }
     };
 
+    const comment = {
+        publicationId: publication.id,
+        publicationAuthorId: author.id,
+        onCountChange: (delta: number) => setComments(n => Math.max(n + delta, 0)),
+    };
+
     return (
+        <>
         <article className="flex gap-3 border-b px-4 pb-2 pt-4">
             <Link to={`/profile/${author.id}`} tabIndex={-1} aria-hidden="true" className="h-fit">
                 <Avatar name={author.full_name} url={author.avatar_url} />
@@ -142,7 +161,7 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
                         <Link to={`/profile/${author.id}`} className="truncate font-semibold hover:underline">{author.full_name}</Link>
                         <RoleBadge role={author.role} />
                         <span className="text-sm text-muted-foreground">
-                            <time dateTime={publication.created_at} title={fullDate(publication.created_at)}>{timeAgo(publication.created_at)}</time>
+                            <Link to={`/post/${publication.id}`} className="hover:underline"><time dateTime={publication.created_at} title={fullDate(publication.created_at)}>{timeAgo(publication.created_at)}</time></Link>
                             {edited && ' (editado)'}
                         </span>
                     </div>
@@ -154,6 +173,7 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-56">
                             {content && <DropdownMenuItem onSelect={copyText}><CopyIcon /> Copiar texto</DropdownMenuItem>}
+                            <DropdownMenuItem onSelect={copyLink}><LinkIcon /> Copiar enlace</DropdownMenuItem>
                             {isOwner ? (
                                 <>
                                     {Date.now() - new Date(publication.created_at).getTime() < EDIT_WINDOW_MS && (
@@ -202,14 +222,14 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
                             ? <button type="button" onClick={() => setPanel('likers')} className="-ml-3 h-9 text-sm tabular-nums text-muted-foreground hover:underline" aria-label={`Ver a quién le gusta: ${likes}`}>{likes}</button>
                             : <span className="-ml-3 text-sm tabular-nums text-muted-foreground">{likes}</span>
                     )}
-                    <button type="button" onClick={() => setPanel('comments')} aria-label={`Comentarios: ${comments}`} className={cn(ACTION, 'hover:text-foreground')}>
+                    <button type="button" onClick={() => standalone ? commentRef.current?.focus() : setPanel('comments')} aria-label={`Comentarios: ${comments}`} className={cn(ACTION, 'hover:text-foreground')}>
                         <MessageCircleIcon className="size-5" aria-hidden="true" />
                         {comments > 0 && comments}
                     </button>
                 </footer>
             </div>
 
-            <CommentsSheet {...panelProps('comments')} publicationId={publication.id} publicationAuthorId={author.id} onCountChange={delta => setComments(n => Math.max(n + delta, 0))} />
+            {!standalone && <CommentsSheet {...panelProps('comments')} {...comment} />}
             {isOwner ? (
                 <>
                     <LikersSheet {...panelProps('likers')} publicationId={publication.id} />
@@ -233,5 +253,7 @@ export const PublicationCard = memo(function PublicationCard({ publication, onRe
                 </>
             )}
         </article>
+        {standalone && <InlineComments {...comment} inputRef={commentRef} />}
+        </>
     );
 });

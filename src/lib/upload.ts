@@ -42,7 +42,7 @@ function put(url: string, body: Blob, contentType: string, onProgress?: (percent
 /** Comprime la foto, pide un enlace firmado y sube el archivo directo al almacenamiento. */
 export async function uploadMedia(
     file: File,
-    { token, folder, onProgress }: { token: string; folder: 'posts' | 'stories'; onProgress?: (percent: number) => void },
+    { token, folder, onProgress }: { token: string; folder: 'posts' | 'stories' | 'messages'; onProgress?: (percent: number) => void },
 ): Promise<UploadedMedia> {
     const kind = mediaKind(file);
     let payload: File = file;

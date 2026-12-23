@@ -18,16 +18,12 @@ export function useInView<T extends Element = HTMLElement>(
     { rootMargin = '0px', once = false, threshold = 0 }: Options = {}
 ): [React.RefObject<T | null>, boolean] {
     const ref = useRef<T | null>(null);
-    const [inView, setInView] = useState(false);
+    const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined');
 
     useEffect(() => {
         const node = ref.current;
         if (!node) return;
-        if (typeof IntersectionObserver === 'undefined') {
-            // SSR / very old browsers: fall back to visible=true so UI still works
-            setInView(true);
-            return;
-        }
+        if (typeof IntersectionObserver === 'undefined') return;
 
         const observer = new IntersectionObserver(
             ([entry]) => {
