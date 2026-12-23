@@ -2,8 +2,22 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/saira/standard-italic.css";
 
 @custom-variant dark (&:is(.dark *));
+
+/* ============================================================
+   MARCA
+   Azul Potro (cobalto), tinta (azul noche) y eléctrico (celeste).
+   Los tres son fijos: no cambian con el tema.
+   ============================================================ */
+:root {
+    --cobalt: #0b4fd6;
+    --cobalt-line: #2f6df0;
+    --ink: #0c1a33;
+    --ink-line: #22365c;
+    --electric: #46c4ff;
+}
 
 /* ============================================================
    TOKENS
@@ -16,19 +30,19 @@
     accent-color: var(--primary);
 
     --background: oklch(1 0 0);
-    --foreground: oklch(0.2 0.01 262);
+    --foreground: oklch(0.21 0.045 262);
     --card: oklch(1 0 0);
     --card-foreground: var(--foreground);
     --popover: oklch(1 0 0);
     --popover-foreground: var(--foreground);
-    --primary: oklch(0.5 0.19 262);
+    --primary: var(--cobalt);
     --primary-foreground: oklch(1 0 0);
-    --brand: var(--primary);
-    --brand-foreground: var(--primary-foreground);
-    --secondary: oklch(0.955 0.006 262);
+    --signal: oklch(0.66 0.16 235);
+    --tint: oklch(0.955 0.022 262);
+    --secondary: oklch(0.955 0.01 262);
     --secondary-foreground: var(--foreground);
     --muted: oklch(0.965 0.005 262);
-    --muted-foreground: oklch(0.5 0.015 262);
+    --muted-foreground: oklch(0.49 0.035 262);
     --accent: oklch(0.955 0.006 262);
     --accent-foreground: var(--foreground);
     --border: oklch(0.91 0.006 262);
@@ -55,18 +69,20 @@
 .dark {
     color-scheme: dark;
 
-    --background: oklch(0.165 0.006 262);
-    --foreground: oklch(0.955 0.004 262);
-    --card: oklch(0.165 0.006 262);
-    --popover: oklch(0.215 0.008 262);
-    --primary: oklch(0.7 0.14 258);
-    --primary-foreground: oklch(0.17 0.03 262);
-    --secondary: oklch(0.255 0.009 262);
-    --muted: oklch(0.225 0.008 262);
-    --muted-foreground: oklch(0.69 0.012 262);
-    --accent: oklch(0.255 0.009 262);
-    --border: oklch(0.29 0.009 262);
-    --input: oklch(0.36 0.012 262);
+    --background: oklch(0.175 0.028 262);
+    --foreground: oklch(0.96 0.008 255);
+    --card: oklch(0.175 0.028 262);
+    --popover: oklch(0.225 0.034 262);
+    --primary: var(--electric);
+    --primary-foreground: var(--ink);
+    --signal: var(--electric);
+    --tint: oklch(0.27 0.055 255);
+    --secondary: oklch(0.265 0.034 262);
+    --muted: oklch(0.235 0.032 262);
+    --muted-foreground: oklch(0.72 0.03 258);
+    --accent: oklch(0.255 0.034 262);
+    --border: oklch(0.3 0.036 262);
+    --input: oklch(0.4 0.042 262);
 
     --destructive: oklch(0.7 0.18 24);
     --destructive-foreground: oklch(0.17 0.03 24);
@@ -85,6 +101,11 @@
 
 @theme inline {
     --font-sans: 'Inter Variable', sans-serif;
+    --color-cobalt: var(--cobalt);
+    --color-cobalt-line: var(--cobalt-line);
+    --color-ink: var(--ink);
+    --color-ink-line: var(--ink-line);
+    --color-electric: var(--electric);
     --color-background: var(--background);
     --color-foreground: var(--foreground);
     --color-card: var(--card);
@@ -93,8 +114,8 @@
     --color-popover-foreground: var(--popover-foreground);
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
-    --color-brand: var(--brand);
-    --color-brand-foreground: var(--brand-foreground);
+    --color-signal: var(--signal);
+    --color-tint: var(--tint);
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-muted: var(--muted);
@@ -160,6 +181,27 @@
         outline: 2px solid var(--ring);
         outline-offset: 2px;
     }
+}
+
+/* Títulos y cifras: la letra deportiva del logotipo. Nunca en párrafos. */
+@utility font-display {
+    font-family: 'Saira Variable', 'Inter Variable', sans-serif;
+    font-style: italic;
+    font-stretch: 112%;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+}
+
+/* Esquina cortada del logotipo, arriba a la izquierda y abajo a la derecha.
+   Donde el navegador no sabe biselar queda redondeada. */
+@utility corner-cut {
+    border-radius: 10px 4px;
+    corner-shape: bevel round;
+}
+@utility corner-cut-lg {
+    border-radius: 22px 6px;
+    corner-shape: bevel round;
 }
 
 /* Listas horizontales sin barra de desplazamiento */

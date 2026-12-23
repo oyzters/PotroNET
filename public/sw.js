@@ -92,7 +92,7 @@ self.addEventListener('push', (event) => {
   const title = payload.title || 'PotroNET';
   const options = {
     body: payload.body || '',
-    badge: payload.badge || '/favicon.png',
+    badge: payload.badge || '/brand/badge-96.png',
     tag: payload.tag || 'potronet',
     data: { url: payload.url || '/', ...(payload.data || {}) },
   };

@@ -35,8 +35,3 @@ export interface PublicationsResponse {
     publications: Publication[];
     pagination: { page: number; limit: number; total: number; totalPages: number };
 }
-
-export interface FeedPage {
-    publications: Publication[];
-    nextCursor: string | null;
-}

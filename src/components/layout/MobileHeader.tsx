@@ -4,6 +4,7 @@ import { BellIcon, LogOutIcon, MenuIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUnread } from '@/contexts/UnreadContext';
 import { useRole } from '@/hooks/useRole';
+import { Wordmark } from '@/components/brand/Wordmark';
 import { Sheet } from '@/components/ui/Sheet';
 import { cn } from '@/lib/utils';
 import { CountBadge } from './CountBadge';
@@ -21,9 +22,8 @@ export function MobileHeader() {
     return (
         <header className="pt-safe sticky top-0 z-40 border-b bg-background md:hidden">
             <div className="flex h-12 items-center justify-between px-2">
-                <Link to="/feed" className="flex items-center gap-2 px-2" aria-label="PotroNET, ir al inicio">
-                    <img src="/pwa.png" alt="" className="size-7 rounded-md" />
-                    <span className="font-bold tracking-tight">PotroNET</span>
+                <Link to="/feed" className="flex h-11 items-center px-2" aria-label="PotroNET, ir al inicio">
+                    <Wordmark className="h-[22px]" />
                 </Link>
                 <div className="flex">
                     <Link to="/notifications" aria-label="Notificaciones" className="relative flex size-11 items-center justify-center rounded-full">
@@ -43,9 +43,9 @@ export function MobileHeader() {
                             key={item.to}
                             to={item.to}
                             onClick={() => setMenuOpen(false)}
-                            className={({ isActive }) => cn(row, isActive && 'bg-accent font-semibold')}
+                            className={({ isActive }) => cn(row, isActive && 'bg-tint font-semibold text-primary')}
                         >
-                            <item.icon className="size-5 text-muted-foreground" aria-hidden="true" />
+                            <item.icon className="size-5" aria-hidden="true" />
                             {item.label}
                         </NavLink>
                     ))}

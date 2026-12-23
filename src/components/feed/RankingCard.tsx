@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
+import { Traces } from '@/components/brand/Traces';
 import { Avatar } from '@/components/ui/Avatar';
-import { FeedWidgetCard } from './FeedWidgetCard';
 
 export interface RankingUser {
     id: string;
@@ -12,19 +12,24 @@ export interface RankingUser {
 
 export function RankingCard({ users }: { users: RankingUser[] }) {
     return (
-        <FeedWidgetCard title="Ranking de la comunidad" linkLabel="Ver completo" linkTo="/rankings">
-            <ol className="space-y-1">
-                {users.slice(0, 3).map((user, i) => (
-                    <li key={user.id}>
-                        <Link to={`/profile/${user.id}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent">
-                            <span className="w-4 text-center font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
-                            <Avatar name={user.full_name} url={user.avatar_url} size="sm" />
-                            <span className="min-w-0 flex-1 truncate font-medium">{user.full_name}</span>
-                            <span className="text-sm tabular-nums text-muted-foreground">{user.popularity_score} puntos</span>
-                        </Link>
-                    </li>
-                ))}
-            </ol>
-        </FeedWidgetCard>
+        <section aria-label="Ranking de la comunidad" className="relative overflow-hidden border-b bg-cobalt px-4 py-6 text-white">
+            <Traces seed="ranking" height={260} className="text-cobalt-line/60" />
+            <div className="relative">
+                <h2 className="font-display text-2xl">Los que mueven al campus</h2>
+                <ol className="mt-4">
+                    {users.slice(0, 3).map((user, i) => (
+                        <li key={user.id}>
+                            <Link to={`/profile/${user.id}`} className="group flex items-center gap-3 py-2">
+                                <span className="w-9 font-display text-4xl tabular-nums text-electric">{i + 1}</span>
+                                <Avatar name={user.full_name} url={user.avatar_url} />
+                                <span className="min-w-0 flex-1 truncate font-semibold group-hover:underline">{user.full_name}</span>
+                                <span className="font-display text-lg tabular-nums">{user.popularity_score}<span className="sr-only"> puntos</span></span>
+                            </Link>
+                        </li>
+                    ))}
+                </ol>
+                <Link to="/rankings" className="corner-cut mt-3 inline-flex h-9 items-center bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-electric">Ver el ranking</Link>
+            </div>
+        </section>
     );
 }

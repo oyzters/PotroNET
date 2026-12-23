@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useComposer } from '@/contexts/ComposerContext';
 import { useUnread } from '@/contexts/UnreadContext';
 import { useRole } from '@/hooks/useRole';
+import { Wordmark } from '@/components/brand/Wordmark';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,8 +30,8 @@ export function Sidebar() {
                 to={item.to}
                 title={item.label}
                 className={({ isActive }) => cn(
-                    'relative flex h-10 items-center gap-3 rounded-full transition-colors duration-150 max-xl:w-10 max-xl:justify-center xl:px-3',
-                    isActive ? 'bg-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    'relative flex h-10 items-center gap-3 corner-cut transition-colors duration-150 max-xl:w-10 max-xl:justify-center xl:px-3',
+                    isActive ? 'bg-tint font-semibold text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                 )}
             >
                 <item.icon className="size-5 shrink-0" aria-hidden="true" />
@@ -42,9 +43,9 @@ export function Sidebar() {
 
     return (
         <aside className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col border-r px-4 py-4 md:flex xl:w-60 xl:px-3">
-            <Link to="/feed" className="mb-4 flex h-10 items-center gap-2.5 max-xl:justify-center xl:px-2" aria-label="PotroNET, ir al inicio">
-                <img src="/pwa.png" alt="" className="size-8 rounded-lg" />
-                <span className="text-lg font-bold tracking-tight max-xl:hidden">PotroNET</span>
+            <Link to="/feed" className="mb-4 flex h-10 items-center max-xl:justify-center xl:px-3" aria-label="PotroNET, ir al inicio">
+                <img src="/favicon.svg" alt="" className="size-9 xl:hidden" />
+                <Wordmark className="h-6 max-xl:hidden" />
             </Link>
 
             <nav aria-label="Principal" className="scrollbar-hide -mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 py-0.5">

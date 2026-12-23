@@ -19,7 +19,7 @@ export function BottomNavigation() {
         <NavLink
             to={to}
             onClick={() => { if (to === '/feed' && pathname === '/feed') window.dispatchEvent(new Event('feed-tab-press')); }}
-            className={({ isActive }) => cn(ITEM, isActive ? 'font-semibold text-foreground' : 'text-muted-foreground')}
+            className={({ isActive }) => cn(ITEM, isActive ? 'font-semibold text-primary' : 'text-muted-foreground')}
         >
             {({ isActive }) => (
                 <>
@@ -39,18 +39,18 @@ export function BottomNavigation() {
                 {tab('/feed', 'Inicio', HouseIcon)}
                 {tab('/search', 'Explorar', SearchIcon)}
                 <button type="button" onClick={openComposer} aria-label="Publicar" className={ITEM}>
-                    <span className="flex h-9 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <span className="flex h-9 w-12 items-center justify-center corner-cut bg-primary text-primary-foreground">
                         <PlusIcon className="size-5" strokeWidth={2.4} aria-hidden="true" />
                     </span>
                 </button>
                 {tab('/messages', 'Mensajes', MessageCircleIcon, messages)}
                 <NavLink
                     to={profile ? `/profile/${profile.id}` : '/login'}
-                    className={({ isActive }) => cn(ITEM, isActive ? 'font-semibold text-foreground' : 'text-muted-foreground')}
+                    className={({ isActive }) => cn(ITEM, isActive ? 'font-semibold text-primary' : 'text-muted-foreground')}
                 >
                     {({ isActive }) => (
                         <>
-                            <Avatar name={profile?.full_name} url={profile?.avatar_url} size="xs" className={cn(isActive && 'outline-2 outline-foreground')} />
+                            <Avatar name={profile?.full_name} url={profile?.avatar_url} size="xs" className={cn(isActive && 'outline-2 outline-primary')} />
                             Perfil
                         </>
                     )}

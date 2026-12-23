@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BanIcon, CameraIcon, EllipsisIcon, FileTextIcon, FlagIcon, MessageCircleIcon, TriangleAlertIcon, UserXIcon } from 'lucide-react';
+import { Traces } from '@/components/brand/Traces';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOnPublicationCreated } from '@/contexts/ComposerContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -161,10 +162,14 @@ function ProfileView({ id }: { id: string }) {
 
     return (
         <>
-            <header className="px-4 pt-5">
+            {/* Portada: el trazo sale del id, cada persona tiene el suyo */}
+            <div className="relative h-28 overflow-hidden bg-cobalt text-cobalt-line sm:h-36">
+                <Traces seed={profile.id} />
+            </div>
+            <header className="px-4">
                 <div className="flex items-start justify-between gap-4">
-                    <div className="relative">
-                        <Avatar name={profile.full_name} url={profile.avatar_url} size="xl" />
+                    <div className="relative -mt-12">
+                        <Avatar name={profile.full_name} url={profile.avatar_url} size="xl" className="border-4 border-background" />
                         {isOwn && (
                             <>
                                 <button type="button" onClick={() => fileRef.current?.click()} disabled={uploadingAvatar} aria-label="Cambiar foto de perfil" className="absolute -bottom-1 -right-1 flex size-9 items-center justify-center rounded-full border-2 border-background bg-secondary text-foreground transition-colors hover:bg-input">
@@ -175,7 +180,7 @@ function ProfileView({ id }: { id: string }) {
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex items-center gap-2 pt-3">
                         {isOwn ? (
                             <Button variant="outline" onClick={() => setPanel('edit')}>Editar perfil</Button>
                         ) : (
@@ -204,7 +209,7 @@ function ProfileView({ id }: { id: string }) {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <h1 className="text-xl font-bold">{profile.full_name}</h1>
+                    <h1 className="font-display text-2xl">{profile.full_name}</h1>
                     <RoleBadge role={profile.role} />
                     {followStatus === 'follows_you' && <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">Te sigue</span>}
                     {profile.is_banned && <span className="rounded-md bg-destructive px-1.5 py-0.5 text-xs font-medium text-destructive-foreground">Cuenta suspendida</span>}
@@ -216,11 +221,11 @@ function ProfileView({ id }: { id: string }) {
                         {profile.interests.map(interest => <li key={interest} className="rounded-md bg-secondary px-2 py-0.5 text-sm">{interest}</li>)}
                     </ul>
                 )}
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                    <Link to={`/friends?user=${id}&tab=followers`} className="hover:underline"><strong className="text-foreground tabular-nums">{profile.followers_count}</strong> {profile.followers_count === 1 ? 'seguidor' : 'seguidores'}</Link>
-                    <Link to={`/friends?user=${id}&tab=following`} className="hover:underline"><strong className="text-foreground tabular-nums">{profile.following_count}</strong> siguiendo</Link>
-                    {postsTotal !== null && <span><strong className="text-foreground tabular-nums">{postsTotal}</strong> {postsTotal === 1 ? 'publicación' : 'publicaciones'}</span>}
-                    <Link to="/rankings" className="hover:underline"><strong className="text-foreground tabular-nums">{profile.reputation}</strong> de reputación</Link>
+                <div className="mt-4 flex gap-6">
+                    <Stat to={`/friends?user=${id}&tab=followers`} value={profile.followers_count} label={profile.followers_count === 1 ? 'seguidor' : 'seguidores'} />
+                    <Stat to={`/friends?user=${id}&tab=following`} value={profile.following_count} label="siguiendo" />
+                    <Stat value={postsTotal} label={postsTotal === 1 ? 'publicación' : 'publicaciones'} />
+                    <Stat to="/rankings" value={profile.reputation} label="reputación" />
                 </div>
             </header>
 
@@ -302,6 +307,16 @@ function ProfileView({ id }: { id: string }) {
             )}
         </>
     );
+}
+
+function Stat({ to, value, label }: { to?: string; value: number | null; label: string }) {
+    const content = (
+        <>
+            <span className="block font-display text-xl tabular-nums">{value ?? ' '}</span>
+            <span className="block text-xs text-muted-foreground">{label}</span>
+        </>
+    );
+    return to ? <Link to={to} className="hover:text-primary">{content}</Link> : <div>{content}</div>;
 }
 
 function ProfilePosts({ userId, isOwn, onTotal }: { userId: string; isOwn: boolean; onTotal: (total: number) => void }) {
