@@ -1,260 +1,189 @@
-import { useState, useRef, useCallback } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BookOpenIcon, ClockIcon, CompassIcon, FileTextIcon, GraduationCapIcon, SearchIcon, SearchXIcon, StarIcon, XIcon, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { PostGrid } from '@/components/feed/PostGrid';
+import { PublicationCard } from '@/components/feed/PublicationCard';
+import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ListSkeleton } from '@/components/ui/Skeleton';
+import { usePagedList } from '@/hooks/usePagedList';
 import { api } from '@/lib/api';
-import { Input } from '@/components/ui/input';
-import { SearchIcon, UserIcon, GraduationCapIcon, BookOpenIcon, StarIcon, ClockIcon, XIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { cn } from '@/lib/utils';
+import type { Publication } from '@/types/feed';
 
-const RECENT_SEARCHES_KEY = 'potronet-recent-searches';
+const RECENT_KEY = 'potronet-recent-searches';
 const MAX_RECENT = 8;
+const DEBOUNCE_MS = 300;
 
-function loadRecentSearches(): string[] {
+interface Named { id: string; name: string }
+interface SearchResults {
+    publications: Publication[];
+    users: { id: string; full_name: string; avatar_url: string | null; career: Named | null }[];
+    professors: { id: string; full_name: string; department: string | null; avg_rating: number; total_reviews: number }[];
+    tutoring: { id: string; subject_name: string; tutor: { id: string; full_name: string } }[];
+    resources: { id: string; title: string; subject_name: string | null }[];
+}
+type Section = keyof SearchResults;
+
+const SECTIONS: { id: Section; label: string }[] = [
+    { id: 'users', label: 'Personas' },
+    { id: 'publications', label: 'Publicaciones' },
+    { id: 'professors', label: 'Profesores' },
+    { id: 'tutoring', label: 'Tutorías' },
+    { id: 'resources', label: 'Recursos' },
+];
+
+function loadRecent(): string[] {
     try {
-        return JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
+        const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+        return Array.isArray(saved) ? saved.filter(s => typeof s === 'string') : [];
     } catch { return []; }
 }
 
-function saveRecentSearches(searches: string[]) {
-    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(searches));
-}
-
-interface SearchResults {
-    users?: Array<{ id: string; full_name: string; avatar_url: string; email: string; career: { id: string; name: string } | null }>;
-    professors?: Array<{ id: string; full_name: string; department: string; avg_rating: number; total_reviews: number; career: { id: string; name: string } | null }>;
-    resources?: Array<{ id: string; title: string; resource_type: string; subject_name: string; career: { id: string; name: string } | null }>;
-    tutoring?: Array<{ id: string; subject_name: string; description: string; tutor: { id: string; full_name: string; avatar_url?: string } }>;
-}
-
-type TabKey = 'students' | 'professors' | 'tutoring';
-
 export function SearchPage() {
     const { session } = useAuth();
-    const [query, setQuery] = useState('');
-    const [results, setResults] = useState<SearchResults | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [activeTab, setActiveTab] = useState<TabKey>('students');
-    const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
-    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const token = session?.access_token;
+    // La búsqueda vive en la URL: se puede compartir y sobrevive a «atrás»
+    const [params, setParams] = useSearchParams();
+    const query = params.get('q') ?? '';
+    const term = query.trim();
+    const searchable = term.replace(/^#/, '').length >= 2;
 
-    const addRecentSearch = useCallback((q: string) => {
-        const trimmed = q.trim();
-        if (!trimmed || trimmed.length < 2) return;
-        setRecentSearches(prev => {
-            const filtered = prev.filter(s => s.toLowerCase() !== trimmed.toLowerCase());
-            const updated = [trimmed, ...filtered].slice(0, MAX_RECENT);
-            saveRecentSearches(updated);
-            return updated;
-        });
-    }, []);
+    const [answer, setAnswer] = useState<{ term: string; results: SearchResults | null } | null>(null);
+    const [section, setSection] = useState<Section | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const [recent, setRecent] = useState(loadRecent);
+    // Sin búsqueda se ve la cuadrícula; al tocar el campo, las recientes
+    const [searching, setSearching] = useState(false);
+    const explore = usePagedList<Publication>('/publications?media=true&limit=24', 'publications');
 
-    const removeRecentSearch = useCallback((q: string) => {
-        setRecentSearches(prev => {
-            const updated = prev.filter(s => s !== q);
-            saveRecentSearches(updated);
-            return updated;
-        });
-    }, []);
-
-    const clearRecentSearches = useCallback(() => {
-        setRecentSearches([]);
-        saveRecentSearches([]);
-    }, []);
-
-    const performSearch = useCallback(async (q: string) => {
-        if (!session?.access_token || q.trim().length < 2) return;
-        setLoading(true);
-        addRecentSearch(q);
-        try {
-            const data = await api<SearchResults>(`/search?q=${encodeURIComponent(q.trim())}`, {
-                token: session.access_token,
-            });
-            setResults(data);
-            // Auto-select first tab with results
-            if (data.users && data.users.length > 0) setActiveTab('students');
-            else if (data.professors && data.professors.length > 0) setActiveTab('professors');
-            else if (data.tutoring && data.tutoring.length > 0) setActiveTab('tutoring');
-        } catch {
-            setResults(null); // reset to idle state — do not show "no results" on network error
-        } finally {
-            setLoading(false);
-        }
-    }, [session?.access_token, addRecentSearch]);
-
-    const handleInputChange = (value: string) => {
-        setQuery(value);
-        if (value.trim().length === 0) {
-            setResults(null);
-            return;
-        }
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => performSearch(value), 300);
+    const updateRecent = (next: string[]) => {
+        setRecent(next);
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* sin almacenamiento */ }
     };
+    const setQuery = (value: string) => setParams(value ? { q: value } : {}, { replace: true });
+    const remember = () => { if (searchable) updateRecent([term, ...recent.filter(r => r.toLowerCase() !== term.toLowerCase())].slice(0, MAX_RECENT)); };
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            if (debounceRef.current) clearTimeout(debounceRef.current);
-            performSearch(query);
-        }
-    };
+    useEffect(() => {
+        if (!token || !searchable) return;
+        let active = true;
+        const timer = setTimeout(() => {
+            api<SearchResults>(`/search?q=${encodeURIComponent(term)}`, { token })
+                .then(results => { if (active) { setAnswer({ term, results }); setSection(null); } })
+                .catch(() => { if (active) setAnswer({ term, results: null }); });
+        }, DEBOUNCE_MS);
+        return () => { active = false; clearTimeout(timer); };
+    }, [term, searchable, token, attempt]);
 
-    const tabs: { key: TabKey; label: string; count: number }[] = [
-        { key: 'students', label: 'Estudiantes', count: results?.users?.length || 0 },
-        { key: 'professors', label: 'Profesores', count: results?.professors?.length || 0 },
-        { key: 'tutoring', label: 'Tutorías', count: results?.tutoring?.length || 0 },
-    ];
-
-    const visibleTabs = tabs.filter(t => t.count > 0);
-    const showExplore = !results && query.trim().length === 0;
-
-    const noResults = results && (results.users?.length || 0) === 0 && (results.professors?.length || 0) === 0 && (results.tutoring?.length || 0) === 0;
+    const results = answer?.results;
+    const available = results ? SECTIONS.filter(s => results[s.id].length > 0) : [];
+    const current = available.find(s => s.id === section)?.id ?? available[0]?.id;
 
     return (
-        <div className="min-h-dvh pb-4">
-            {/* Search Bar */}
-            <div className="px-4 pt-4 pb-2">
-                <div className="relative flex items-center bg-muted/50 rounded-xl">
-                    <SearchIcon className="absolute left-3 h-5 w-5 text-muted-foreground pointer-events-none" />
-                    <Input
-                        placeholder="Buscar en PotroNET..."
+        <>
+            <h1 className="sr-only">Explorar</h1>
+            <form role="search" onSubmit={e => { e.preventDefault(); remember(); (document.activeElement as HTMLElement | null)?.blur(); }} className="sticky top-0 z-30 flex items-center gap-2 bg-background px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-4 md:py-3">
+                <div className="relative flex-1">
+                    <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <input
+                        type="search"
                         value={query}
-                        onChange={(e) => handleInputChange(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm pl-10 pr-10 py-3 w-full rounded-xl"
+                        onChange={e => setQuery(e.target.value)}
+                        onFocus={() => setSearching(true)}
+                        placeholder="Buscar"
+                        aria-label="Buscar en PotroNET"
+                        className="h-11 w-full rounded-full border border-transparent bg-secondary pl-11 pr-11 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background [&::-webkit-search-cancel-button]:hidden"
                     />
-                    {loading && (
-                        <div className="absolute right-3">
-                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                        </div>
+                    {query && (
+                        <button type="button" onClick={() => setQuery('')} aria-label="Borrar búsqueda" className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground">
+                            <XIcon className="size-4" />
+                        </button>
                     )}
                 </div>
+                {(searching || term) && <Button type="button" variant="ghost" className="-mr-2" onClick={() => { setSearching(false); setQuery(''); }}>Cancelar</Button>}
+            </form>
+
+            {/* Se oculta en vez de quitarse: al cancelar la búsqueda sigue en su lugar */}
+            <div hidden={searching || !!term}>
+                <PostGrid list={explore} label="Fotos y videos" mosaic empty={<EmptyState icon={CompassIcon} title="Aún no hay fotos ni videos" description="Aquí aparecerá lo que comparta tu comunidad." />} />
             </div>
 
-            {/* Recent Searches */}
-            {showExplore && recentSearches.length > 0 && (
-                <div className="pt-3 pb-1">
-                    <div className="flex items-center justify-between px-4 mb-1">
-                        <h3 className="text-base font-semibold">Búsquedas recientes</h3>
-                        <button
-                            onClick={clearRecentSearches}
-                            className="text-sm text-primary font-medium"
-                        >
-                            Borrar todo
-                        </button>
-                    </div>
-                    <div className="px-2">
-                        {recentSearches.map((s) => (
-                            <div key={s} className="flex items-center gap-3 px-2 py-2.5 rounded-xl hover:bg-muted/50 transition-colors">
-                                <ClockIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-                                <button
-                                    className="flex-1 text-left text-sm font-medium truncate"
-                                    onClick={() => {
-                                        setQuery(s);
-                                        performSearch(s);
-                                    }}
-                                >
-                                    {s}
-                                </button>
-                                <button
-                                    onClick={() => removeRecentSearch(s)}
-                                    className="p-1 rounded-full hover:bg-muted text-muted-foreground shrink-0"
-                                >
-                                    <XIcon className="h-3.5 w-3.5" />
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
+            {!term && searching && (recent.length === 0
+                ? <EmptyState icon={SearchIcon} title="Busca en PotroNET" description="Escribe un nombre, una materia o un #tema." />
+                : (
+                    <section aria-label="Búsquedas recientes" className="py-3">
+                        <div className="flex items-center justify-between px-4">
+                            <h2 className="font-semibold">Recientes</h2>
+                            <Button variant="ghost" size="sm" className="-mr-3" onClick={() => updateRecent([])}>Borrar todo</Button>
+                        </div>
+                        <ul>
+                            {recent.map(item => (
+                                <li key={item} className="flex items-center pr-2 hover:bg-accent">
+                                    <button type="button" onClick={() => setQuery(item)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
+                                        <ClockIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                        <span className="truncate">{item}</span>
+                                    </button>
+                                    <button type="button" onClick={() => updateRecent(recent.filter(r => r !== item))} aria-label={`Quitar «${item}»`} className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"><XIcon className="size-4" /></button>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ))}
 
-            {/* Results Mode */}
-            {results && !noResults && (
-                <div className="pt-2">
-                    {/* Tab bar */}
-                    {visibleTabs.length > 1 && (
-                        <div className="flex gap-1 px-4 pb-3">
-                            {visibleTabs.map((tab) => (
-                                <button
-                                    key={tab.key}
-                                    onClick={() => setActiveTab(tab.key)}
-                                    className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                                        activeTab === tab.key
-                                            ? 'bg-primary text-primary-foreground'
-                                            : 'bg-muted/60 text-muted-foreground hover:bg-muted'
-                                    }`}
-                                >
-                                    {tab.label}
-                                </button>
+            {term && !searchable && <p className="px-4 py-6 text-center text-sm text-muted-foreground">Escribe al menos 2 caracteres</p>}
+            {searchable && !answer && <ListSkeleton count={5} />}
+            {searchable && answer && !results && (
+                <EmptyState icon={SearchXIcon} title="No se pudo buscar" description="Revisa tu conexión." action={<Button variant="outline" onClick={() => { setAnswer(null); setAttempt(n => n + 1); }}>Reintentar</Button>} />
+            )}
+            {searchable && results && !current && <EmptyState icon={SearchXIcon} title={`Sin resultados para «${answer.term}»`} description="Prueba con otra palabra o revisa la ortografía." />}
+
+            {searchable && results && current && (
+                <div onClick={remember} className={cn('transition-opacity', answer.term !== term && 'opacity-60')}>
+                    {available.length > 1 && (
+                        <div role="group" aria-label="Tipo de resultado" className="scrollbar-hide flex gap-2 overflow-x-auto border-b px-4 py-3">
+                            {available.map(({ id, label }) => (
+                                <Button key={id} size="sm" variant={id === current ? 'default' : 'secondary'} aria-pressed={id === current} onClick={() => setSection(id)}>{label}</Button>
                             ))}
                         </div>
                     )}
-
-                    {/* Flat result list */}
-                    <div className="px-4">
-                        {activeTab === 'students' && results.users?.map((u) => (
-                            <Link to={`/profile/${u.id}`} key={u.id} className="flex items-center gap-3 py-3 border-b border-border/50">
-                                <div className="h-11 w-11 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
-                                    {u.avatar_url ? <img src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : <UserIcon className="h-5 w-5 text-primary" />}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="font-medium text-sm truncate">{u.full_name}</p>
-                                    <p className="text-xs text-muted-foreground truncate">{u.career?.name || u.email}</p>
-                                </div>
-                            </Link>
-                        ))}
-
-                        {activeTab === 'professors' && results.professors?.map((p) => (
-                            <Link to={`/professors/${p.id}`} key={p.id} className="flex items-center gap-3 py-3 border-b border-border/50">
-                                <div className="h-11 w-11 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shrink-0">
-                                    <GraduationCapIcon className="h-5 w-5 text-white" />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="font-medium text-sm truncate">{p.full_name}</p>
-                                    <p className="text-xs text-muted-foreground truncate">{p.department}</p>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                    <StarIcon className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-                                    <span className="text-sm font-medium">{Number(p.avg_rating).toFixed(1)}</span>
-                                </div>
-                            </Link>
-                        ))}
-
-                        {activeTab === 'tutoring' && results.tutoring?.map((t) => (
-                            <Link to={`/profile/${t.tutor.id}`} key={t.id} className="flex items-center gap-3 py-3 border-b border-border/50">
-                                <div className="h-11 w-11 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shrink-0">
-                                    <BookOpenIcon className="h-5 w-5 text-white" />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="font-medium text-sm truncate">{t.subject_name}</p>
-                                    <p className="text-xs text-muted-foreground truncate">Tutor: {t.tutor.full_name}</p>
-                                </div>
-                            </Link>
-                        ))}
-                    </div>
+                    {current === 'publications' && results.publications.map(p => (
+                        <PublicationCard key={p.id} publication={p} onRemoved={id => setAnswer({ ...answer, results: { ...results, publications: results.publications.filter(x => x.id !== id) } })} />
+                    ))}
+                    {current === 'users' && results.users.map(u => (
+                        <Row key={u.id} to={`/profile/${u.id}`} lead={<Avatar name={u.full_name} url={u.avatar_url} />} title={u.full_name} subtitle={u.career?.name} />
+                    ))}
+                    {current === 'professors' && results.professors.map(p => (
+                        <Row key={p.id} to={`/professors/${p.id}`} lead={<IconLead icon={GraduationCapIcon} />} title={p.full_name} subtitle={p.department} trail={p.total_reviews > 0 && (
+                            <span className="flex items-center gap-1 font-semibold tabular-nums"><StarIcon className="size-4 fill-rating text-rating" aria-hidden="true" />{Number(p.avg_rating).toFixed(1)}</span>
+                        )} />
+                    ))}
+                    {current === 'tutoring' && results.tutoring.map(t => (
+                        <Row key={t.id} to={`/tutoring?q=${encodeURIComponent(t.subject_name)}`} lead={<IconLead icon={BookOpenIcon} />} title={t.subject_name} subtitle={`con ${t.tutor.full_name}`} />
+                    ))}
+                    {current === 'resources' && results.resources.map(r => (
+                        <Row key={r.id} to={`/resources?q=${encodeURIComponent(r.title)}`} lead={<IconLead icon={FileTextIcon} />} title={r.title} subtitle={r.subject_name} />
+                    ))}
                 </div>
             )}
-
-            {/* No results */}
-            {noResults && (
-                <div className="text-center py-16 px-4">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-muted/20 rounded-full mb-3">
-                        <SearchIcon className="h-8 w-8 text-muted-foreground/50" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-1">No se encontraron resultados</h3>
-                    <p className="text-sm text-muted-foreground">Intenta con otros términos de búsqueda.</p>
-                </div>
-            )}
-
-            {/* Typing but not enough chars */}
-            {!results && !showExplore && !loading && (
-                <div className="text-center py-16 px-4">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-muted/20 rounded-full mb-3">
-                        <SearchIcon className="h-8 w-8 text-muted-foreground/50" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-1">Busca en PotroNET</h3>
-                    <p className="text-sm text-muted-foreground">Escribe al menos 2 caracteres para buscar.</p>
-                </div>
-            )}
-        </div>
+        </>
     );
 }
 
+function IconLead({ icon: Icon }: { icon: LucideIcon }) {
+    return <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground"><Icon className="size-5" aria-hidden="true" /></span>;
+}
+
+function Row({ to, lead, title, subtitle, trail }: { to: string; lead: ReactNode; title: string; subtitle?: string | null; trail?: ReactNode }) {
+    return (
+        <Link to={to} className="flex items-center gap-3 border-b px-4 py-3 transition-colors hover:bg-accent">
+            {lead}
+            <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{title}</span>
+                {subtitle && <span className="block truncate text-sm text-muted-foreground">{subtitle}</span>}
+            </span>
+            {trail}
+        </Link>
+    );
+}

@@ -25,7 +25,8 @@ export function getPushPermission(): NotificationPermission {
 
 async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
     if (!isPushSupported()) return null;
-    return (await navigator.serviceWorker.ready) ?? null;
+    // `ready` nunca responde si no hay uno registrado (por ejemplo en desarrollo)
+    return (await navigator.serviceWorker.getRegistration()) ? navigator.serviceWorker.ready : null;
 }
 
 export async function getCurrentSubscription(): Promise<PushSubscription | null> {
@@ -35,13 +36,13 @@ export async function getCurrentSubscription(): Promise<PushSubscription | null>
 }
 
 export async function subscribeToPush(token: string): Promise<PushSubscription | null> {
-    if (!isPushSupported()) throw new Error('Push no soportado en este navegador');
+    if (!isPushSupported()) throw new Error('Este navegador no puede recibir avisos');
 
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') throw new Error('Permiso denegado');
+    if (permission !== 'granted') throw new Error('No diste permiso para enviarte avisos');
 
     const reg = await getRegistration();
-    if (!reg) throw new Error('Service worker no disponible');
+    if (!reg) throw new Error('No se pudo preparar este dispositivo');
 
     const { key } = await api<{ key: string }>('/push/public-key', { token });
     const applicationServerKey = urlBase64ToUint8Array(key);
@@ -82,4 +83,17 @@ export async function unsubscribeFromPush(token: string): Promise<void> {
     } finally {
         await sub.unsubscribe();
     }
+}
+
+/** Al entrar: si este dispositivo ya tenía avisos, los pasa a la cuenta actual. */
+export async function claimDevice(token: string): Promise<void> {
+    if (!isPushSupported() || Notification.permission !== 'granted') return;
+    const sub = await getCurrentSubscription();
+    if (sub) await api('/push/subscribe', { method: 'POST', token, body: JSON.stringify(sub.toJSON()) });
+}
+
+/** Al cerrar sesión: los avisos de esta cuenta dejan de llegar aquí, sin perder el permiso. */
+export async function releaseDevice(token: string): Promise<void> {
+    const sub = await getCurrentSubscription();
+    if (sub) await api('/push/subscribe', { method: 'DELETE', token, body: JSON.stringify({ endpoint: sub.endpoint }) });
 }

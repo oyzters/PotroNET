@@ -1,223 +1,158 @@
-import { useEffect, useRef } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { ComposerProvider } from '@/contexts/ComposerContext';
 import { SettingsProvider } from '@/contexts/SettingsContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { ToastProvider } from '@/contexts/ToastContext';
+import { UnreadProvider } from '@/contexts/UnreadContext';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { Spinner } from '@/components/ui/Spinner';
 import { useRole } from '@/hooks/useRole';
-import { NeonBackground } from '@/components/ui/NeonBackground';
+import { backgroundOf } from '@/lib/overlay';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
-import { RegisterPage } from '@/pages/RegisterPage';
 import { FeedPage } from '@/pages/FeedPage';
-import { ProfilePage } from '@/pages/ProfilePage';
-import { TermsPage } from '@/pages/TermsPage';
-import { PrivacyPage } from '@/pages/PrivacyPage';
-import { GuidelinesPage } from '@/pages/GuidelinesPage';
-import { RankingPage } from '@/pages/RankingPage';
-import { SearchPage } from '@/pages/SearchPage';
-import { ProfessorsPage } from '@/pages/ProfessorsPage';
-import { ProfessorDetailPage } from '@/pages/ProfessorDetailPage';
-import { TutoringPage } from '@/pages/TutoringPage';
-import { ResourcesPage } from '@/pages/ResourcesPage';
-import { RoadmapPage } from '@/pages/RoadmapPage';
-import { FriendsPage } from '@/pages/FriendsPage';
-import { MessagesPage } from '@/pages/MessagesPage';
-import { NotificationsPage } from '@/pages/NotificationsPage';
-import { SettingsPage } from '@/pages/SettingsPage';
-import { NotificationSettingsPage } from '@/pages/NotificationSettingsPage';
-import { OnboardingPage } from '@/pages/OnboardingPage';
-import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
-import { VerifyEmailPage } from '@/pages/VerifyEmailPage';
-import { ModerationPage } from '@/pages/ModerationPage';
-import { SudoToolsPage } from '@/pages/SudoToolsPage';
-import { AppLayout } from '@/components/layout/AppLayout';
-import { BottomNavigation } from '@/components/layout/BottomNavigation';
-import type { ReactNode } from 'react';
+
+/* El resto de las pantallas se descarga al entrar, no en la primera carga. */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+    return lazy(() => load().then(module => ({ default: module[name] })));
+}
+const RegisterPage = page(() => import('@/pages/RegisterPage'), 'RegisterPage');
+const PostPage = page(() => import('@/pages/PostPage'), 'PostPage');
+const PostOverlay = page(() => import('@/pages/PostPage'), 'PostOverlay');
+const ReelsPage = page(() => import('@/pages/ReelsPage'), 'ReelsPage');
+const ReelsOverlay = page(() => import('@/pages/ReelsPage'), 'ReelsOverlay');
+const ProfilePage = page(() => import('@/pages/ProfilePage'), 'ProfilePage');
+const TermsPage = page(() => import('@/pages/TermsPage'), 'TermsPage');
+const PrivacyPage = page(() => import('@/pages/PrivacyPage'), 'PrivacyPage');
+const GuidelinesPage = page(() => import('@/pages/GuidelinesPage'), 'GuidelinesPage');
+const RankingPage = page(() => import('@/pages/RankingPage'), 'RankingPage');
+const SearchPage = page(() => import('@/pages/SearchPage'), 'SearchPage');
+const ProfessorsPage = page(() => import('@/pages/ProfessorsPage'), 'ProfessorsPage');
+const ProfessorDetailPage = page(() => import('@/pages/ProfessorDetailPage'), 'ProfessorDetailPage');
+const TutoringPage = page(() => import('@/pages/TutoringPage'), 'TutoringPage');
+const ResourcesPage = page(() => import('@/pages/ResourcesPage'), 'ResourcesPage');
+const RoadmapPage = page(() => import('@/pages/RoadmapPage'), 'RoadmapPage');
+const FriendsPage = page(() => import('@/pages/FriendsPage'), 'FriendsPage');
+const MessagesPage = page(() => import('@/pages/MessagesPage'), 'MessagesPage');
+const NotificationsPage = page(() => import('@/pages/NotificationsPage'), 'NotificationsPage');
+const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
+const OnboardingPage = page(() => import('@/pages/OnboardingPage'), 'OnboardingPage');
+const ForgotPasswordPage = page(() => import('@/pages/ForgotPasswordPage'), 'ForgotPasswordPage');
+const ResetPasswordPage = page(() => import('@/pages/ResetPasswordPage'), 'ResetPasswordPage');
+const VerifyEmailPage = page(() => import('@/pages/VerifyEmailPage'), 'VerifyEmailPage');
+const ModerationPage = page(() => import('@/pages/ModerationPage'), 'ModerationPage');
+const SudoToolsPage = page(() => import('@/pages/SudoToolsPage'), 'SudoToolsPage');
 
 function ScrollToTop() {
-    const { pathname } = useLocation();
-    
+    const location = useLocation();
+    const { pathname } = location;
+    const overlay = !!backgroundOf(location);
+    const navigationType = useNavigationType();
+
+    // Al volver atrás el navegador conserva la posición; solo se sube al entrar a algo nuevo.
+    // Lo que se abre encima no mueve la pantalla de abajo.
     useEffect(() => {
-        window.scrollTo(0, 0);
-        // Desplazamos al inicio el contenedor interno que usa PotroNET para todo el layout
-        const scrollArea = document.getElementById('main-scroll-area');
-        if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'instant' });
-    }, [pathname]);
-    
+        if (navigationType !== 'POP' && !overlay) window.scrollTo(0, 0);
+    }, [pathname, navigationType, overlay]);
+
     return null;
 }
-function ProtectedRoute({ children }: { children: ReactNode }) {
-    const { user, loading } = useAuth();
 
-    if (loading) {
-        return (
-            <div className="flex min-h-dvh items-center justify-center bg-background">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            </div>
-        );
-    }
-
-    if (!user) return <Navigate to="/login" replace />;
-    return <>{children}</>;
-}
-
-function PublicRoute({ children }: { children: ReactNode }) {
-    const { user, loading } = useAuth();
-
-    if (loading) {
-        return (
-            <div className="flex min-h-dvh items-center justify-center bg-background">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            </div>
-        );
-    }
-
-    if (user) return <Navigate to="/feed" replace />;
-    return <>{children}</>;
-}
-
-function ProtectedPage({ children, noPaddingMobile }: { children: ReactNode, noPaddingMobile?: boolean }) {
-    const { profile, loading } = useAuth();
-    const location = useLocation();
-
-    // If profile loaded and no career_id, redirect to onboarding (unless already there)
-    if (!loading && profile && !profile.career_id && location.pathname !== '/onboarding') {
-        return <ProtectedRoute><Navigate to="/onboarding" replace /></ProtectedRoute>;
-    }
-
-    return <ProtectedRoute><AppLayout noPaddingMobile={noPaddingMobile}>{children}</AppLayout></ProtectedRoute>;
-}
-
-function AdminRoute({ children }: { children: ReactNode }) {
-    const { isModerator } = useRole();
-    const { loading } = useAuth();
-    if (loading) return null;
-    if (!isModerator) return <Navigate to="/feed" replace />;
-    return <>{children}</>;
-}
-
-function SudoRoute({ children }: { children: ReactNode }) {
-    const { isSudo } = useRole();
-    const { loading } = useAuth();
-    if (loading) return null;
-    if (!isSudo) return <Navigate to="/feed" replace />;
-    return <>{children}</>;
-}
-
-/* Orden de tabs principal — define la dirección del slide */
-const TAB_ORDER = ['/feed', '/search', '/messages', '/profile'];
-
-function getTabIndex(pathname: string): number {
-    const exact = TAB_ORDER.findIndex(t => pathname === t);
-    if (exact !== -1) return exact;
-    // sub-rutas heredan dirección del tab padre
-    const parent = TAB_ORDER.findIndex(t => t !== '/' && pathname.startsWith(t));
-    return parent !== -1 ? parent : -1;
-}
-
-function AnimatedRoutes() {
-    const location   = useLocation();
-    const prevPathRef = useRef(location.pathname);
-    const directionRef = useRef(0);
-
-    // useLayoutEffect fires BEFORE paint — we capture the direction from the
-    // PREVIOUS pathname so the exit animation still uses the correct value
-    // even though `location` has already changed by the time exit runs.
-    useEffect(() => {
-        const prev = prevPathRef.current;
-        const curr = location.pathname;
-
-        const prevIdx = getTabIndex(prev);
-        const currIdx = getTabIndex(curr);
-        const isTabNav = prevIdx !== -1 && currIdx !== -1;
-
-        directionRef.current = isTabNav ? Math.sign(currIdx - prevIdx) : 0;
-        prevPathRef.current  = curr;
-    }); // runs on every render — intentional, captures before commit
-
-    const dir  = directionRef.current;
-    const DIST = 32; // px — ligero para no sentirse abrupto
-
-    const variants = {
-        initial: (d: number) => ({
-            opacity: 0,
-            x: d !== 0 ? d * DIST : 0,
-            y: d === 0 ? 8 : 0,
-            scale: d !== 0 ? 0.97 : 1,
-        }),
-        animate: {
-            opacity: 1,
-            x: 0,
-            y: 0,
-            scale: 1,
-        },
-        exit: (d: number) => ({
-            opacity: 0,
-            x: d !== 0 ? -d * DIST : 0,
-            y: d === 0 ? -8 : 0,
-            scale: d !== 0 ? 0.97 : 1,
-        }),
-    };
-
+function FullScreenSpinner() {
     return (
-        <AnimatePresence mode="wait" initial={false} custom={dir}>
-            <motion.div
-                key={location.pathname}
-                custom={dir}
-                variants={variants}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                transition={{
-                    duration: 0.20,
-                    ease: [0.22, 1, 0.36, 1],
-                }}
-                style={{ width: '100%', minHeight: '100dvh' }}
-            >
-                <Routes location={location}>
-                    <Route path="/" element={<PublicRoute><LandingPage /></PublicRoute>} />
-                    <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
-                    <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
-                    <Route path="/forgot-password" element={<PublicRoute><ForgotPasswordPage /></PublicRoute>} />
-                    <Route path="/reset-password" element={<ResetPasswordPage />} />
-                    <Route path="/verify-email" element={<VerifyEmailPage />} />
-                    <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
-                    <Route path="/feed" element={<ProtectedPage noPaddingMobile><FeedPage /></ProtectedPage>} />
-                    <Route path="/profile/:id" element={<ProtectedPage><ProfilePage /></ProtectedPage>} />
-                    <Route path="/search" element={<ProtectedPage><SearchPage /></ProtectedPage>} />
-                    <Route path="/professors" element={<ProtectedPage noPaddingMobile><ProfessorsPage /></ProtectedPage>} />
-                    <Route path="/professors/:id" element={<ProtectedPage><ProfessorDetailPage /></ProtectedPage>} />
-                    <Route path="/tutoring" element={<ProtectedPage><TutoringPage /></ProtectedPage>} />
-                    <Route path="/roadmap" element={<ProtectedPage><RoadmapPage /></ProtectedPage>} />
-                    <Route path="/roadmap/:userId" element={<ProtectedPage><RoadmapPage /></ProtectedPage>} />
-                    <Route path="/friends" element={<ProtectedPage><FriendsPage /></ProtectedPage>} />
-                    <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-                    <Route path="/messages/:userId" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-                    <Route path="/notifications" element={<ProtectedPage><NotificationsPage /></ProtectedPage>} />
-                    <Route path="/resources" element={<ProtectedPage><ResourcesPage /></ProtectedPage>} />
-                    <Route path="/rankings" element={<ProtectedPage><RankingPage /></ProtectedPage>} />
-                    <Route path="/settings" element={<ProtectedPage><SettingsPage /></ProtectedPage>} />
-                    <Route path="/settings/notifications" element={<ProtectedPage><NotificationSettingsPage /></ProtectedPage>} />
-                    <Route path="/moderation" element={
-                        <ProtectedPage>
-                            <AdminRoute><ModerationPage /></AdminRoute>
-                        </ProtectedPage>
-                    } />
-                    <Route path="/sudo-tools" element={
-                        <ProtectedPage>
-                            <SudoRoute><SudoToolsPage /></SudoRoute>
-                        </ProtectedPage>
-                    } />
-                    <Route path="/terms" element={<TermsPage />} />
-                    <Route path="/privacy" element={<PrivacyPage />} />
-                    <Route path="/guidelines" element={<GuidelinesPage />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
+        <div className="flex min-h-dvh items-center justify-center text-muted-foreground">
+            <Spinner className="size-6" />
+        </div>
+    );
+}
+
+function RequireSession() {
+    const { user, profile, loading } = useAuth();
+    const { pathname } = useLocation();
+
+    if (loading) return <FullScreenSpinner />;
+    if (!user) return <Navigate to="/login" replace />;
+    if (profile && !profile.career_id && pathname !== '/onboarding') return <Navigate to="/onboarding" replace />;
+    return <Outlet />;
+}
+
+function RequireGuest() {
+    const { user, loading } = useAuth();
+    if (loading) return <FullScreenSpinner />;
+    if (user) return <Navigate to="/feed" replace />;
+    return <Outlet />;
+}
+
+function RequireRole({ role, children }: { role: 'moderator' | 'sudo'; children: ReactNode }) {
+    const { isModerator, isSudo } = useRole();
+    const { profile } = useAuth();
+    if (!profile) return null;
+    if (role === 'sudo' ? !isSudo : !isModerator) return <Navigate to="/feed" replace />;
+    return <>{children}</>;
+}
+
+function AppRoutes() {
+    const location = useLocation();
+    const background = backgroundOf(location);
+    return (
+        <>
+        <Suspense fallback={<FullScreenSpinner />}>
+            <Routes location={background ?? location}>
+                <Route element={<RequireGuest />}>
+                    <Route path="/" element={<LandingPage />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/register" element={<RegisterPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                </Route>
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route path="/terms" element={<TermsPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/guidelines" element={<GuidelinesPage />} />
+
+                <Route element={<RequireSession />}>
+                    <Route path="/onboarding" element={<OnboardingPage />} />
+                    <Route element={<AppLayout />}>
+                        <Route path="/messages" element={<MessagesPage />} />
+                        <Route path="/messages/:userId" element={<MessagesPage />} />
+                        <Route path="/post/:id" element={<PostPage />} />
+                        <Route path="/feed" element={<FeedPage />} />
+                        <Route path="/profile/:id" element={<ProfilePage />} />
+                        <Route path="/reels" element={<ReelsPage />} />
+                        <Route path="/search" element={<SearchPage />} />
+                        <Route path="/professors" element={<ProfessorsPage />} />
+                        <Route path="/professors/:id" element={<ProfessorDetailPage />} />
+                        <Route path="/tutoring" element={<TutoringPage />} />
+                        <Route path="/roadmap" element={<RoadmapPage />} />
+                        <Route path="/roadmap/:userId" element={<RoadmapPage />} />
+                        <Route path="/friends" element={<FriendsPage />} />
+                        <Route path="/notifications" element={<NotificationsPage />} />
+                        <Route path="/resources" element={<ResourcesPage />} />
+                        <Route path="/rankings" element={<RankingPage />} />
+                        <Route path="/settings" element={<SettingsPage />} />
+                        {/* Los correos enlazan aquí */}
+                        <Route path="/settings/notifications" element={<Navigate to="/settings" replace />} />
+                        <Route path="/moderation" element={<RequireRole role="moderator"><ModerationPage /></RequireRole>} />
+                        <Route path="/sudo-tools" element={<RequireRole role="sudo"><SudoToolsPage /></RequireRole>} />
+                    </Route>
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+        </Suspense>
+        {/* Aparte, para que cargarla no esconda la pantalla de abajo */}
+        {background && (
+            <Suspense fallback={null}>
+                <Routes>
+                    <Route element={<RequireSession />}>
+                        <Route path="/post/:id" element={<PostOverlay />} />
+                        <Route path="/reels" element={<ReelsOverlay />} />
+                    </Route>
                 </Routes>
-            </motion.div>
-        </AnimatePresence>
+            </Suspense>
+        )}
+        </>
     );
 }
 
@@ -226,17 +161,16 @@ export function App() {
         <BrowserRouter>
             <ScrollToTop />
             <ThemeProvider>
-                <NeonBackground />
                 <ToastProvider>
-                <AuthProvider>
-                <SettingsProvider>
-                    <AnimatedRoutes />
-                    {/* BottomNavigation vive FUERA del motion.div de transición
-                        para que nunca se desplace con el contenido de la página */}
-                    <BottomNavigation />
-
-                </SettingsProvider>
-                </AuthProvider>
+                    <AuthProvider>
+                        <SettingsProvider>
+                            <UnreadProvider>
+                                <ComposerProvider>
+                                    <AppRoutes />
+                                </ComposerProvider>
+                            </UnreadProvider>
+                        </SettingsProvider>
+                    </AuthProvider>
                 </ToastProvider>
             </ThemeProvider>
         </BrowserRouter>

@@ -1,35 +1,24 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRightIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface FeedWidgetCardProps {
-    accentColor: string;
-    bgTint: string;
-    icon: ReactNode;
     title: string;
-    ctaLabel?: string;
-    ctaTo?: string;
+    linkLabel?: string;
+    linkTo?: string;
+    className?: string;
     children: ReactNode;
 }
 
-export function FeedWidgetCard({ bgTint, icon, title, ctaLabel, ctaTo, children }: FeedWidgetCardProps) {
+/** Sección que se intercala entre publicaciones. */
+export function FeedWidgetCard({ title, linkLabel, linkTo, className, children }: FeedWidgetCardProps) {
     return (
-        <div className={`${bgTint} overflow-hidden rounded-3xl bg-card/75 dark:bg-card/45 backdrop-blur-xl border border-border/60 dark:border-white/10 p-4.5 mb-4 shadow-sm shadow-black/5 mx-1 md:mx-0 transition-all duration-300`}>
-            <div className="px-4 py-3">
-                <div className="flex items-center justify-between mb-2.5">
-                    <div className="flex items-center gap-2">
-                        {icon}
-                        <h3 className="text-[13px] font-bold">{title}</h3>
-                    </div>
-                    {ctaLabel && ctaTo && (
-                        <Link to={ctaTo} className="flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline">
-                            {ctaLabel}
-                            <ArrowRightIcon className="h-3 w-3" />
-                        </Link>
-                    )}
-                </div>
-                {children}
+        <section aria-label={title} className={cn('border-b px-4 py-4', className)}>
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h2 className="font-display text-lg">{title}</h2>
+                {linkLabel && linkTo && <Link to={linkTo} className="shrink-0 text-sm font-medium text-primary hover:underline">{linkLabel}</Link>}
             </div>
-        </div>
+            {children}
+        </section>
     );
 }

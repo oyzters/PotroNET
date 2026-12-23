@@ -1,329 +1,96 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
+import { NotificationSettings } from '@/components/settings/NotificationSettings';
+import { Button } from '@/components/ui/button';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SettingGroup, SettingLink, SettingRow } from '@/components/ui/SettingRow';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { Switch } from '@/components/ui/Switch';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSettings, type UserSettings } from '@/contexts/SettingsContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useRole } from '@/hooks/useRole';
-import { useSettings } from '@/contexts/SettingsContext';
-import {
-    isPushSupported,
-    getPushPermission,
-    getCurrentSubscription,
-    subscribeToPush,
-    unsubscribeFromPush,
-} from '@/lib/push';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
-import {
-    UserIcon, BellIcon, ShieldIcon, PaletteIcon, InfoIcon,
-    SunIcon, MoonIcon, MonitorIcon, ChevronRightIcon,
-    ShieldAlertIcon, ExternalLinkIcon, SlidersHorizontalIcon, HeartIcon,
-} from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-const DM_LABELS: Record<string, string> = {
-    everyone: 'Todos',
-    followers: 'Seguidores',
-    friends: 'Amigos',
-};
-
-const THEME_OPTIONS = [
+const THEMES = [
     { value: 'light', label: 'Claro', icon: SunIcon },
     { value: 'dark', label: 'Oscuro', icon: MoonIcon },
-    { value: 'system', label: 'Sistema', icon: MonitorIcon },
+    { value: 'system', label: 'Automático', icon: MonitorIcon },
 ] as const;
 
-function Toggle({ active, onClick, disabled = false }: { active: boolean; onClick: () => void; disabled?: boolean }) {
-    return (
-        <button
-            onClick={onClick}
-            disabled={disabled}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
-                active ? 'bg-primary' : 'bg-muted'
-            }`}
-        >
-            <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-200 ${
-                    active ? 'translate-x-5' : 'translate-x-0'
-                }`}
-            />
-        </button>
-    );
-}
-
 export function SettingsPage() {
-    const { session, profile } = useAuth();
-    const { toggleTheme, theme: currentTheme } = useTheme();
+    const { profile, signOut } = useAuth();
+    const { preference, setPreference } = useTheme();
     const { isModerator, isSudo } = useRole();
-    const { settings, settingsLoading, updateSettings } = useSettings();
-    const [pushPermission, setPushPermission] = useState<NotificationPermission>('default');
-    const [pushSubscribed, setPushSubscribed] = useState(false);
-    const [pushBusy, setPushBusy] = useState(false);
-    const [pushError, setPushError] = useState<string | null>(null);
-    const pushSupported = isPushSupported();
-
-    const token = session?.access_token;
-
-    useEffect(() => {
-        if (!pushSupported) return;
-        setPushPermission(getPushPermission());
-        getCurrentSubscription().then((sub) => setPushSubscribed(!!sub));
-    }, [pushSupported]);
-
-    const handleThemeChange = (value: string) => {
-        updateSettings({ theme: value as 'light' | 'dark' | 'system' });
-        const target = value === 'system' ? 'light' : value;
-        if (target !== currentTheme) toggleTheme();
-    };
-
-    const handleTogglePushMaster = async () => {
-        if (!token || pushBusy) return;
-        setPushError(null);
-        setPushBusy(true);
-        try {
-            if (settings?.push_enabled && pushSubscribed) {
-                await unsubscribeFromPush(token);
-                setPushSubscribed(false);
-                await updateSettings({ push_enabled: false });
-            } else {
-                await subscribeToPush(token);
-                setPushSubscribed(true);
-                setPushPermission(getPushPermission());
-                await updateSettings({ push_enabled: true });
-            }
-        } catch (err) {
-            setPushError(err instanceof Error ? err.message : 'Error al activar notificaciones');
-        } finally {
-            setPushBusy(false);
-        }
-    };
-
-    if (settingsLoading) {
-        return (
-            <div className="flex min-h-[60vh] items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            </div>
-        );
-    }
-
-    const masterActive = !!settings?.push_enabled && pushSubscribed;
+    const { settings, failed, updateSettings, refreshSettings } = useSettings();
+    const navigate = useNavigate();
 
     return (
-        <div className="mx-auto max-w-lg space-y-6 pb-24">
-            <SectionHeader title="Configuracion" />
+        <>
+            <SectionHeader title="Ajustes" />
 
-            {/* Cuenta */}
-            <section className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30">
-                    <UserIcon className="h-5 w-5 text-primary" />
-                    <h2 className="text-sm font-semibold">Cuenta</h2>
-                </div>
-                <div className="divide-y divide-border/30">
-                    <div className="flex items-center justify-between px-4 py-3">
-                        <span className="text-sm text-muted-foreground">Email</span>
-                        <span className="text-sm truncate max-w-[200px]">{profile?.email}</span>
-                    </div>
-                    <div className="flex items-center justify-between px-4 py-3">
-                        <span className="text-sm text-muted-foreground">Nombre</span>
-                        <span className="text-sm truncate max-w-[200px]">{profile?.full_name}</span>
-                    </div>
-                </div>
-            </section>
-
-            {/* Notificaciones */}
-            <section className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30">
-                    <BellIcon className="h-5 w-5 text-primary" />
-                    <h2 className="text-sm font-semibold">Notificaciones</h2>
-                </div>
-                <div className="divide-y divide-border/30">
-                    {pushSupported ? (
-                        <div className="px-4 py-3 space-y-2">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3 min-w-0">
-                                    <BellIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-                                    <div className="min-w-0">
-                                        <p className="text-sm">Notificaciones push</p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {pushPermission === 'denied'
-                                                ? 'Bloqueadas — actívalas en ajustes del navegador'
-                                                : masterActive
-                                                    ? 'Activadas en este dispositivo'
-                                                    : 'Desactivadas'}
-                                        </p>
-                                    </div>
-                                </div>
-                                <Toggle
-                                    active={masterActive}
-                                    disabled={pushBusy || pushPermission === 'denied'}
-                                    onClick={handleTogglePushMaster}
-                                />
-                            </div>
-                            {pushError && <p className="text-xs text-destructive">{pushError}</p>}
-                        </div>
-                    ) : (
-                        <div className="px-4 py-3">
-                            <p className="text-xs text-muted-foreground">
-                                Este navegador no soporta notificaciones push. En iOS instala la app desde "Compartir → Añadir a inicio".
-                            </p>
-                        </div>
-                    )}
-
-                    <Link
-                        to="/settings/notifications"
-                        className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors"
-                    >
-                        <div className="flex items-center gap-3">
-                            <SlidersHorizontalIcon className="h-4 w-4 text-muted-foreground" />
-                            <span className="text-sm">Tipos de notificaciones</span>
-                        </div>
-                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-                    </Link>
-                </div>
-            </section>
-
-            {/* Privacidad */}
-            <section className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30">
-                    <ShieldIcon className="h-5 w-5 text-primary" />
-                    <h2 className="text-sm font-semibold">Privacidad</h2>
-                </div>
-                <div className="px-4 py-3">
-                    <div className="flex items-center justify-between">
-                        <span className="text-sm">Quien puede enviarme mensajes</span>
-                        <Select
-                            value={settings?.dm_privacy || 'everyone'}
-                            onValueChange={(v) => updateSettings({ dm_privacy: v as 'everyone' | 'followers' | 'friends' })}
+            <SettingGroup title="Apariencia">
+                <div role="radiogroup" aria-label="Tema" className="mt-3 grid grid-cols-3 gap-2">
+                    {THEMES.map(({ value, label, icon: Icon }) => (
+                        <button
+                            key={value}
+                            type="button"
+                            role="radio"
+                            aria-checked={preference === value}
+                            onClick={() => setPreference(value)}
+                            className={cn('corner-cut flex h-20 flex-col items-center justify-center gap-1.5 border text-sm font-semibold transition-colors', preference === value ? 'border-primary bg-tint text-primary' : 'hover:bg-accent')}
                         >
-                            <SelectTrigger className="w-auto">
-                                <SelectValue>{DM_LABELS[settings?.dm_privacy || 'everyone']}</SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="everyone">Todos</SelectItem>
-                                <SelectItem value="followers">Seguidores</SelectItem>
-                                <SelectItem value="friends">Amigos</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                            <Icon className="size-5" aria-hidden="true" />{label}
+                        </button>
+                    ))}
                 </div>
-                <div className="border-t border-border/30 px-4 py-3">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3 min-w-0">
-                            <HeartIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <div className="min-w-0">
-                                <p className="text-sm">Ver quién dio like a mis publicaciones</p>
-                                <p className="text-xs text-muted-foreground">
-                                    {settings?.show_likes_to_owner !== false ? 'Puedes ver quién dio like' : 'Desactivado'}
-                                </p>
-                            </div>
-                        </div>
-                        <Toggle
-                            active={settings?.show_likes_to_owner !== false}
-                            onClick={() => updateSettings({ show_likes_to_owner: !(settings?.show_likes_to_owner !== false) })}
-                        />
-                    </div>
-                </div>
-            </section>
+            </SettingGroup>
 
-            {/* Apariencia */}
-            <section className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30">
-                    <PaletteIcon className="h-5 w-5 text-primary" />
-                    <h2 className="text-sm font-semibold">Apariencia</h2>
-                </div>
-                <div className="px-4 py-3">
-                    <div className="grid grid-cols-3 gap-2">
-                        {THEME_OPTIONS.map((opt) => {
-                            const active = (settings?.theme || 'system') === opt.value;
-                            return (
-                                <button
-                                    key={opt.value}
-                                    onClick={() => handleThemeChange(opt.value)}
-                                    className={`flex flex-col items-center gap-2 rounded-xl py-3 text-sm transition-all ${
-                                        active
-                                            ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
-                                            : 'text-muted-foreground hover:bg-muted/50'
-                                    }`}
-                                >
-                                    <opt.icon className="h-5 w-5" />
-                                    <span className="text-xs font-medium">{opt.label}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-            </section>
+            {!settings && (failed
+                ? <SettingGroup title="Notificaciones y privacidad"><p className="mb-3 text-muted-foreground">No se pudieron cargar tus ajustes.</p><Button variant="outline" onClick={refreshSettings}>Reintentar</Button></SettingGroup>
+                : <div className="space-y-4 border-b py-6"><Skeleton className="h-5 w-40" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>)}
 
-            {/* Herramientas (admin/sudo) */}
-            {isModerator && (
-                <section className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-                    <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30">
-                        <ShieldIcon className="h-5 w-5 text-primary" />
-                        <h2 className="text-sm font-semibold">Herramientas</h2>
-                        <span className="ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                            {isSudo ? 'Sudo' : 'Admin'}
-                        </span>
-                    </div>
-                    <div className="divide-y divide-border/30">
-                        <Link to="/moderation" className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors">
-                            <div className="flex items-center gap-3">
-                                <ShieldIcon className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm">Panel de Moderación</span>
-                            </div>
-                            <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-                        </Link>
-                        {isSudo && (
-                            <>
-                                <Link to="/sudo-tools" className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors">
-                                    <div className="flex items-center gap-3">
-                                        <ShieldAlertIcon className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm">Sudo Tools</span>
-                                    </div>
-                                    <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-                                </Link>
-                                <a
-                                    href="https://admin.potronet.com"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <ExternalLinkIcon className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm">PotroNET Admin</span>
-                                    </div>
-                                    <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-                                </a>
-                            </>
-                        )}
-                    </div>
-                </section>
+            {settings && (
+                <>
+                    <NotificationSettings />
+                    <SettingGroup title="Privacidad">
+                        <SettingRow label="Quién puede escribirme" description="Quien ya recibió un mensaje tuyo siempre puede contestarte." htmlFor="dm-privacy">
+                            <Select value={settings.dm_privacy} onValueChange={value => updateSettings({ dm_privacy: value as UserSettings['dm_privacy'] })}>
+                                <SelectTrigger id="dm-privacy" className="w-auto shrink-0"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="everyone">Cualquiera</SelectItem>
+                                    <SelectItem value="followers">Quien me sigue</SelectItem>
+                                    <SelectItem value="friends">Mis amigos</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </SettingRow>
+                        <SettingRow label="Ver a quién le gusta lo que publico" description="Si lo apagas solo verás cuántas personas son." htmlFor="show-likes">
+                            <Switch id="show-likes" checked={settings.show_likes_to_owner} onCheckedChange={value => updateSettings({ show_likes_to_owner: value })} />
+                        </SettingRow>
+                    </SettingGroup>
+                </>
             )}
 
-            {/* Sobre */}
-            <section className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30">
-                    <InfoIcon className="h-5 w-5 text-primary" />
-                    <h2 className="text-sm font-semibold">Sobre</h2>
-                </div>
-                <div className="divide-y divide-border/30">
-                    <div className="flex items-center justify-between px-4 py-3">
-                        <span className="text-sm text-muted-foreground">Version</span>
-                        <span className="text-sm">1.0.0</span>
-                    </div>
-                    <Link to="/terms" className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors">
-                        <span className="text-sm">Terminos de servicio</span>
-                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-                    </Link>
-                    <Link to="/privacy" className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors">
-                        <span className="text-sm">Politica de privacidad</span>
-                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-                    </Link>
-                    <Link to="/guidelines" className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors">
-                        <span className="text-sm">Normas de la comunidad</span>
-                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-                    </Link>
-                </div>
-            </section>
-        </div>
+            {isModerator && (
+                <SettingGroup title="Equipo">
+                    <SettingLink to="/moderation" label="Moderación" />
+                    {isSudo && <SettingLink to="/sudo-tools" label="Administración" />}
+                    <SettingLink to="https://admin.potronet.com" label="Panel de PotroNET" />
+                </SettingGroup>
+            )}
+
+            <SettingGroup title="Acerca de">
+                <SettingLink to="/guidelines" label="Normas de la comunidad" />
+                <SettingLink to="/terms" label="Términos y condiciones" />
+                <SettingLink to="/privacy" label="Aviso de privacidad" />
+                <SettingLink to="mailto:soporte@potronet.com" label="Escribir a soporte" />
+            </SettingGroup>
+
+            <div className="py-6">
+                <p className="mb-3 text-sm text-muted-foreground">Entraste como <span className="break-all text-foreground">{profile?.email}</span></p>
+                <Button variant="outline" onClick={async () => { await signOut(); navigate('/'); }}>Cerrar sesión</Button>
+            </div>
+        </>
     );
 }

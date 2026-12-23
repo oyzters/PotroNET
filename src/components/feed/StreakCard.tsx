@@ -1,46 +1,17 @@
-import { FlameIcon } from 'lucide-react';
-import { FeedWidgetCard } from './FeedWidgetCard';
+import { Link } from 'react-router-dom';
+import { Traces } from '@/components/brand/Traces';
 
-interface StreakCardProps {
-    reputation: number;
-    fullName: string;
-}
-
-export function StreakCard({ reputation, fullName }: StreakCardProps) {
-    const firstName = fullName.split(' ')[0];
-
-    let message: string;
-    let sub: string;
-    if (reputation >= 100) {
-        message = `${firstName}, eres una leyenda`;
-        sub = `${reputation} puntos de reputación. Sigue así.`;
-    } else if (reputation >= 50) {
-        message = `${firstName}, vas con todo`;
-        sub = `${reputation} puntos de reputación. Cada vez más cerca del top.`;
-    } else if (reputation >= 10) {
-        message = `Buen progreso, ${firstName}`;
-        sub = `${reputation} puntos de reputación. Publica, comenta y califica para subir.`;
-    } else {
-        message = `Bienvenido, ${firstName}`;
-        sub = 'Empieza a participar para ganar puntos de reputación.';
-    }
-
+export function StreakCard({ reputation }: { reputation: number }) {
     return (
-        <FeedWidgetCard
-            accentColor=""
-            bgTint="bg-muted/30"
-            icon={<FlameIcon className="h-4 w-4 text-orange-500" />}
-            title="Tu progreso"
-        >
-            <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-orange-500/10">
-                    <span className="text-lg font-black text-orange-500 animate-[pulse_2s_ease-in-out_infinite]">{reputation}</span>
-                </div>
+        <section aria-label="Tu reputación" className="relative overflow-hidden border-b bg-ink px-4 py-6 text-white">
+            <Traces seed="reputacion" className="text-ink-line" />
+            <div className="relative flex items-center gap-5">
+                <p className="font-display text-6xl tabular-nums text-electric">{reputation}</p>
                 <div>
-                    <p className="text-[13px] font-bold">{message}</p>
-                    <p className="text-[11px] text-muted-foreground">{sub}</p>
+                    <h2 className="font-display text-xl">Tu reputación</h2>
+                    <p className="mt-1 text-sm text-white/85">Publica, comenta y califica a tus profes para subir en el <Link to="/rankings" className="font-semibold underline underline-offset-2">ranking</Link>.</p>
                 </div>
             </div>
-        </FeedWidgetCard>
+        </section>
     );
 }

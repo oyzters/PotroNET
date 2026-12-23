@@ -1,8 +1,13 @@
 export interface Author {
     id: string;
     full_name: string;
-    avatar_url: string;
-    email: string;
+    avatar_url: string | null;
+    role?: string;
+}
+
+export interface PublicationMedia {
+    type: 'image' | 'video';
+    url: string;
 }
 
 export interface Publication {
@@ -10,39 +15,23 @@ export interface Publication {
     content: string;
     tags: string[];
     likes_count: number;
-    comments_count?: number;
+    comments_count: number;
+    created_at: string;
+    is_edited?: boolean;
+    user_liked?: boolean;
+    author: Author;
+    image_url?: string | null;
+    media?: PublicationMedia[];
+}
+
+export interface PublicationComment {
+    id: string;
+    content: string;
     created_at: string;
     author: Author;
-    user_liked?: boolean;
-    image_url?: string;
-    media?: Array<{ type: 'image' | 'video'; url: string }>;
 }
 
-export interface FeedPage {
+export interface PublicationsResponse {
     publications: Publication[];
-    nextCursor: string | null;
-    hasMore: boolean;
-}
-
-export type FeedItem =
-    | { kind: 'post'; data: Publication }
-    | { kind: 'widget'; name: 'newUsers' | 'ranking' | 'professors' | 'tutoring' | 'streak' };
-
-// Widget injection: after publication at these indices
-export const WIDGET_AT: Record<number, Extract<FeedItem, { kind: 'widget' }>['name']> = {
-    1: 'newUsers',
-    2: 'ranking',
-    5: 'professors',
-    9: 'tutoring',
-    13: 'streak',
-};
-
-export function buildFeedItems(publications: Publication[]): FeedItem[] {
-    const items: FeedItem[] = [];
-    publications.forEach((pub, idx) => {
-        items.push({ kind: 'post', data: pub });
-        const widget = WIDGET_AT[idx];
-        if (widget) items.push({ kind: 'widget', name: widget });
-    });
-    return items;
+    pagination: { page: number; limit: number; total: number; totalPages: number };
 }
