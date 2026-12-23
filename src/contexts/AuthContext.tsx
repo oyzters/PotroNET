@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { Session, User } from '@supabase/supabase-js';
 
 interface Profile {
@@ -57,7 +57,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setProfile(data.user);
             profileUserIdRef.current = data.user.id;
         } catch (err) {
-            if (import.meta.env.DEV) console.error('[AuthContext] fetchProfile failed:', err);
+            // 403: cuenta suspendida. El motivo se muestra al intentar entrar de nuevo.
+            if (err instanceof ApiError && err.status === 403) await supabase.auth.signOut();
             // Error transitorio (rate limit, sin red): conservar el perfil ya
             // cargado; solo el cierre de sesión lo limpia.
         } finally {

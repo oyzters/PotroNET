@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Button } from '@/components/ui/button';
-import { ArrowLeftIcon, SunIcon, MoonIcon } from 'lucide-react';
+import { ArrowLeftIcon, } from 'lucide-react';
 
 export function GuidelinesPage() {
-    const { theme, toggleTheme } = useTheme();
 
     return (
         <div className="min-h-dvh bg-background text-foreground">
@@ -24,9 +23,7 @@ export function GuidelinesPage() {
                             Potro<span className="text-primary">NET</span>
                         </span>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={toggleTheme}>
-                        {theme === 'light' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
-                    </Button>
+                    <ThemeToggle />
                 </div>
             </div>
 

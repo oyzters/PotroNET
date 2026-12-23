@@ -53,7 +53,7 @@ function Toggle({ active, onClick, disabled = false }: { active: boolean; onClic
 
 export function SettingsPage() {
     const { session, profile } = useAuth();
-    const { toggleTheme, theme: currentTheme } = useTheme();
+    const { preference, setPreference } = useTheme();
     const { isModerator, isSudo } = useRole();
     const { settings, settingsLoading, updateSettings } = useSettings();
     const [pushPermission, setPushPermission] = useState<NotificationPermission>('default');
@@ -69,12 +69,6 @@ export function SettingsPage() {
         setPushPermission(getPushPermission());
         getCurrentSubscription().then((sub) => setPushSubscribed(!!sub));
     }, [pushSupported]);
-
-    const handleThemeChange = (value: string) => {
-        updateSettings({ theme: value as 'light' | 'dark' | 'system' });
-        const target = value === 'system' ? 'light' : value;
-        if (target !== currentTheme) toggleTheme();
-    };
 
     const handleTogglePushMaster = async () => {
         if (!token || pushBusy) return;
@@ -234,11 +228,11 @@ export function SettingsPage() {
                 <div className="px-4 py-3">
                     <div className="grid grid-cols-3 gap-2">
                         {THEME_OPTIONS.map((opt) => {
-                            const active = (settings?.theme || 'system') === opt.value;
+                            const active = preference === opt.value;
                             return (
                                 <button
                                     key={opt.value}
-                                    onClick={() => handleThemeChange(opt.value)}
+                                    onClick={() => setPreference(opt.value)}
                                     className={`flex flex-col items-center gap-2 rounded-xl py-3 text-sm transition-all ${
                                         active
                                             ? 'bg-primary/10 text-primary ring-1 ring-primary/30'

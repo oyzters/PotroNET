@@ -1,107 +1,110 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useDropzone } from 'react-dropzone';
+import { ImageIcon } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { announcePublication } from '@/contexts/ComposerContext';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { ImageIcon, SendIcon } from 'lucide-react';
-import { useMediaUpload, type MediaItem } from '@/hooks/useMediaUpload';
-import { MediaDropzone } from './MediaDropzone';
+import { Spinner } from '@/components/ui/Spinner';
+import { useMediaUpload } from '@/hooks/useMediaUpload';
+import { api } from '@/lib/api';
+import { ACCEPTED_MIME } from '@/lib/upload';
+import { cn } from '@/lib/utils';
+import type { Publication } from '@/types/feed';
+import { MediaPreview } from './MediaPreview';
+
+const MAX_LENGTH = 500;
+const MAX_FILES = 4;
 
 interface CreatePostProps {
-    onPost: (content: string, tags: string[], media: MediaItem[]) => Promise<void>;
+    onCreated?: () => void;
+    onBusyChange?: (busy: boolean) => void;
+    autoFocus?: boolean;
 }
 
-const MAX_MEDIA_FILES = 4;
-
-export function CreatePost({ onPost }: CreatePostProps) {
+export function CreatePost({ onCreated, onBusyChange, autoFocus }: CreatePostProps) {
+    const { session, profile } = useAuth();
+    const inputRef = useRef<HTMLInputElement>(null);
     const [content, setContent] = useState('');
-    const [showMedia, setShowMedia] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const { files, addFiles, removeFile, reset, uploadAll, progress, error: fileError } = useMediaUpload({ maxFiles: MAX_FILES });
 
-    const {
-        files,
-        addFiles,
-        removeFile,
-        reset,
-        uploadAll,
-        isUploading,
-        progress,
-        error,
-        limits,
-    } = useMediaUpload({ maxFiles: MAX_MEDIA_FILES });
+    const { getRootProps, isDragActive } = useDropzone({
+        onDrop: (accepted, rejected) => addFiles([...accepted, ...rejected.map(r => r.file)]),
+        noClick: true,
+        noKeyboard: true,
+        disabled: submitting,
+    });
 
-    const canSubmit = (content.trim().length > 0 || files.length > 0) && !submitting && !isUploading;
+    useEffect(() => { onBusyChange?.(submitting); }, [submitting, onBusyChange]);
 
-    const handleSubmit = async (e: FormEvent) => {
+    const canSubmit = (content.trim().length > 0 || files.length > 0) && !submitting;
+    const remaining = MAX_LENGTH - content.length;
+    const error = submitError ?? fileError;
+
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
-        if (!canSubmit) return;
+        if (!canSubmit || !session?.access_token) return;
         setSubmitting(true);
+        setSubmitError(null);
         try {
-            const uploaded = await uploadAll();
-            await onPost(content.trim(), [], uploaded);
+            const media = await uploadAll();
+            const { publication } = await api<{ publication: Publication }>('/publications', {
+                method: 'POST',
+                token: session.access_token,
+                body: JSON.stringify({ content: content.trim(), media }),
+            });
             setContent('');
             reset();
-            setShowMedia(false);
-        } catch {
-            // error is surfaced via the hook's `error` state
+            announcePublication(publication);
+            onCreated?.();
+        } catch (err) {
+            setSubmitError(err instanceof Error ? err.message : 'No se pudo publicar. Inténtalo de nuevo.');
         } finally {
             setSubmitting(false);
         }
     };
 
-    const busy = submitting || isUploading;
-
     return (
-        <form onSubmit={handleSubmit} className="space-y-3">
-            {showMedia && (
-                <MediaDropzone
-                    files={files}
-                    onAdd={addFiles}
-                    onRemove={removeFile}
-                    maxFiles={limits.maxFiles}
-                    maxImageMb={limits.maxImageMb}
-                    maxVideoMb={limits.maxVideoMb}
-                    acceptedMime={limits.acceptedMime}
-                    isUploading={isUploading}
-                    progress={progress}
-                    error={error}
+        <form {...getRootProps({ onSubmit: submit, role: undefined, tabIndex: undefined })} className={cn('flex gap-3 rounded-lg', isDragActive && 'outline-2 outline-dashed outline-offset-4 outline-primary')}>
+            <Avatar name={profile?.full_name} url={profile?.avatar_url} />
+            <div className="min-w-0 flex-1 space-y-3">
+                <textarea
+                    value={content}
+                    onChange={e => setContent(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }}
+                    placeholder="¿Qué quieres compartir?"
+                    aria-label="Texto de la publicación"
+                    maxLength={MAX_LENGTH}
+                    rows={2}
+                    autoFocus={autoFocus}
+                    disabled={submitting}
+                    className="block max-h-72 w-full resize-none bg-transparent pt-2 text-lg leading-snug outline-none field-sizing-content placeholder:text-muted-foreground"
                 />
-            )}
-
-            <Textarea
-                placeholder="¿Qué quieres compartir?"
-                value={content}
-                onChange={e => setContent(e.target.value)}
-                maxLength={500}
-                className="min-h-[80px] resize-none rounded-xl bg-muted/30 border-0 focus-visible:ring-1 focus-visible:ring-primary/40 px-4 py-3 text-[15px]"
-            />
-
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className={`h-8 rounded-lg text-xs gap-1.5 ${showMedia ? 'text-primary' : 'text-muted-foreground'}`}
-                        onClick={() => setShowMedia(v => !v)}
-                        disabled={busy}
-                    >
-                        <ImageIcon className="h-4 w-4" />
-                        Multimedia
+                <MediaPreview files={files} progress={progress} disabled={submitting} onRemove={removeFile} />
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                <div className="flex items-center justify-between gap-3">
+                    <Button type="button" variant="ghost" size="sm" className="-ml-3 text-primary hover:text-primary" disabled={submitting || files.length >= MAX_FILES} onClick={() => inputRef.current?.click()}>
+                        <ImageIcon aria-hidden="true" />
+                        Foto o video
                     </Button>
-                    {files.length > 0 && (
-                        <span className="text-[10px] text-muted-foreground">{files.length}/{MAX_MEDIA_FILES}</span>
-                    )}
-                </div>
-                <div className="flex items-center gap-3">
-                    <span className={`text-[11px] ${content.length > 450 ? 'text-amber-500 font-medium' : 'text-muted-foreground/60'}`}>
-                        {content.length}/500
-                    </span>
-                    <Button type="submit" disabled={!canSubmit} size="sm" className="rounded-full px-5 h-8">
-                        {busy ? (
-                            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
-                        ) : (
-                            <><SendIcon className="h-3.5 w-3.5 mr-1.5" />Publicar</>
+                    <input
+                        ref={inputRef}
+                        type="file"
+                        multiple
+                        accept={ACCEPTED_MIME.join(',')}
+                        className="hidden"
+                        onChange={e => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }}
+                    />
+                    <div className="flex items-center gap-3">
+                        {remaining <= 100 && (
+                            <span className={cn('text-sm tabular-nums', remaining <= 20 ? 'text-destructive' : 'text-muted-foreground')}>
+                                {remaining}<span className="sr-only"> caracteres restantes</span>
+                            </span>
                         )}
-                    </Button>
+                        <Button type="submit" disabled={!canSubmit}>{submitting ? <Spinner label="Publicando" /> : 'Publicar'}</Button>
+                    </div>
                 </div>
             </div>
         </form>

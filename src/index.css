@@ -5,822 +5,222 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ============================================================
+   TOKENS
+   Superficies opacas, borde de 1px y casi sin sombra. Cualquier
+   color de estado sale de aquí (success, warning, info, like…);
+   en los componentes no se usan colores sueltos de Tailwind.
+   ============================================================ */
 :root {
-    --background: oklch(0.985 0.003 240);
-    --foreground: oklch(0.145 0 0);
+    color-scheme: light;
+    accent-color: var(--primary);
+
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.2 0.01 262);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: var(--foreground);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.59 0.14 242);
-    --primary-foreground: oklch(0.98 0.01 237);
-    --secondary: oklch(0.967 0.001 286.375);
-    --secondary-foreground: oklch(0.21 0.006 285.885);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.58 0.22 27);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.83 0.10 230);
-    --chart-2: oklch(0.75 0.14 233);
-    --chart-3: oklch(0.68 0.15 237);
-    --chart-4: oklch(0.59 0.14 242);
-    --chart-5: oklch(0.50 0.12 243);
-    /* P4: radius base aumentado a 1rem (16px) — escala iOS 26/27 */
-    --radius: 1rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.59 0.14 242);
-    --sidebar-primary-foreground: oklch(0.98 0.01 237);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --popover-foreground: var(--foreground);
+    --primary: oklch(0.5 0.19 262);
+    --primary-foreground: oklch(1 0 0);
+    --brand: var(--primary);
+    --brand-foreground: var(--primary-foreground);
+    --secondary: oklch(0.955 0.006 262);
+    --secondary-foreground: var(--foreground);
+    --muted: oklch(0.965 0.005 262);
+    --muted-foreground: oklch(0.5 0.015 262);
+    --accent: oklch(0.955 0.006 262);
+    --accent-foreground: var(--foreground);
+    --border: oklch(0.91 0.006 262);
+    --input: oklch(0.87 0.008 262);
+    --ring: var(--primary);
 
-    /* P1: color-scheme + accent-color — controles nativos respetan el tema */
-    color-scheme: light dark;
-    accent-color: oklch(0.59 0.14 242);
+    --destructive: oklch(0.54 0.21 27);
+    --destructive-foreground: oklch(1 0 0);
+    --success: oklch(0.52 0.13 155);
+    --success-foreground: oklch(1 0 0);
+    --warning: oklch(0.55 0.12 65);
+    --warning-foreground: oklch(1 0 0);
+    --info: oklch(0.52 0.14 245);
+    --info-foreground: oklch(1 0 0);
+    --like: oklch(0.58 0.22 15);
+    --rating: oklch(0.72 0.15 75);
 
-    /* Neon extra colors */
-    --neon-cyan: oklch(0.72 0.18 200);
-    --neon-violet: oklch(0.65 0.22 300);
-    --neon-rose: oklch(0.70 0.22 0);
+    --overlay: oklch(0.15 0.01 262 / 0.5);
+    --elevation: 0 8px 28px oklch(0.15 0.01 262 / 0.14);
 
-    /* P2: Blur adaptativo — mobile 14px (rendimiento), desktop 24px (calidad) */
-    --lg-blur: 14px;
-    --lg-saturate: 1.4;
-
-    /* Orb opacities for light mode — P8: más pronunciado en claro */
-    --orb-opacity: 0.38;
-    --glass-bg: rgba(255, 255, 255, 0.55);
-    --glass-border: rgba(255, 255, 255, 0.70);
-
-    /* Liquid Glass surfaces (light) — over a cool gray canvas the glass pops beautifully */
-    --lg-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.40) 0%, rgba(255, 255, 255, 0.15) 100%);
-    --lg-border: rgba(255, 255, 255, 0.65);
-    --lg-border-hover: oklch(0.68 0.15 237 / 0.45);
-    --lg-sheen: rgba(255, 255, 255, 0.60);
-    --lg-sheen-soft: rgba(255, 255, 255, 0.26);
-    --lg-glare: rgba(255, 255, 255, 0.50);
-    --lg-fallback: rgba(255, 255, 255, 0.94);
-    --lg-shadow: 0 8px 32px oklch(0.30 0.05 250 / 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-    --lg-shadow-hover: 0 14px 44px oklch(0.30 0.05 250 / 0.08), 0 0 24px oklch(0.68 0.15 237 / 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.65);
-
-    /* Background detailing variables (light) — P8: grid más visible */
-    --grid-color: oklch(0.59 0.14 242 / 0.04);
-    --spotlight-color: oklch(0.72 0.18 200 / 0.20);
-
-    /* ---- Neumorfismo 2026 (light) ----
-       Extruded-from-canvas look: highlight upper-left, shadow lower-right */
-    --nm-bg: oklch(0.962 0.003 240);   /* exactly matches --background so shadows match */
-    --nm-shadow-dark: oklch(0.84 0.008 240 / 0.65);
-    --nm-shadow-light: rgba(255,255,255, 0.90);
-    --nm-shadow: 5px 5px 14px var(--nm-shadow-dark), -5px -5px 14px var(--nm-shadow-light);
-    --nm-shadow-inset: inset 4px 4px 10px var(--nm-shadow-dark), inset -4px -4px 10px var(--nm-shadow-light);
-    --nm-shadow-sm: 3px 3px 8px var(--nm-shadow-dark), -3px -3px 8px var(--nm-shadow-light);
+    --radius: 0.625rem;
 }
 
 .dark {
-    --background: oklch(0.12 0.005 240);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.68 0.15 237);
-    --primary-foreground: oklch(0.29 0.06 243);
-    --secondary: oklch(0.274 0.006 286.033);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.371 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.83 0.10 230);
-    --chart-2: oklch(0.75 0.14 233);
-    --chart-3: oklch(0.68 0.15 237);
-    --chart-4: oklch(0.59 0.14 242);
-    --chart-5: oklch(0.50 0.12 243);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.75 0.14 233);
-    --sidebar-primary-foreground: oklch(0.29 0.06 243);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
-
-    /* P1: color-scheme + accent-color dark */
     color-scheme: dark;
-    accent-color: oklch(0.68 0.15 237);
 
-    /* Orb opacities for dark mode */
-    --orb-opacity: 0.16;
-    --glass-bg: rgba(10, 10, 10, 0.45);
-    --glass-border: rgba(255, 255, 255, 0.08);
+    --background: oklch(0.165 0.006 262);
+    --foreground: oklch(0.955 0.004 262);
+    --card: oklch(0.165 0.006 262);
+    --popover: oklch(0.215 0.008 262);
+    --primary: oklch(0.7 0.14 258);
+    --primary-foreground: oklch(0.17 0.03 262);
+    --secondary: oklch(0.255 0.009 262);
+    --muted: oklch(0.225 0.008 262);
+    --muted-foreground: oklch(0.69 0.012 262);
+    --accent: oklch(0.255 0.009 262);
+    --border: oklch(0.29 0.009 262);
+    --input: oklch(0.36 0.012 262);
 
-    /* Liquid Glass surfaces (dark) — spec: white gradient 10%→3%,
-       border 15%, neon cyan/violet glow on hover */
-    --lg-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 100%);
-    --lg-border: rgba(255, 255, 255, 0.15);
-    --lg-border-hover: oklch(0.72 0.18 200 / 0.40);
-    --lg-sheen: rgba(255, 255, 255, 0.12);
-    --lg-sheen-soft: rgba(255, 255, 255, 0.07);
-    --lg-glare: rgba(255, 255, 255, 0.14);
-    --lg-fallback: rgba(22, 22, 26, 0.94);
-    --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    --lg-shadow-hover: 0 14px 44px rgba(0, 0, 0, 0.45), 0 0 22px oklch(0.72 0.18 200 / 0.22), 0 0 44px oklch(0.65 0.22 300 / 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --destructive: oklch(0.7 0.18 24);
+    --destructive-foreground: oklch(0.17 0.03 24);
+    --success: oklch(0.75 0.14 155);
+    --success-foreground: oklch(0.17 0.03 155);
+    --warning: oklch(0.8 0.13 80);
+    --warning-foreground: oklch(0.19 0.03 80);
+    --info: oklch(0.74 0.12 240);
+    --info-foreground: oklch(0.17 0.03 240);
+    --like: oklch(0.68 0.2 15);
+    --rating: oklch(0.82 0.15 85);
 
-    /* Background detailing variables (dark) */
-    --grid-color: oklch(0.68 0.15 237 / 0.035);
-    --spotlight-color: oklch(0.65 0.22 300 / 0.08);
-
-    /* ---- Neumorfismo 2026 (dark) ----
-       Dark neumorphism: top-left neon glow, bottom-right deep shadow */
-    --nm-bg: oklch(0.12 0.005 240);
-    --nm-shadow-dark: rgba(0, 0, 0, 0.55);
-    --nm-shadow-light: oklch(0.20 0.012 237 / 0.70);
-    --nm-shadow: 5px 5px 16px var(--nm-shadow-dark), -5px -5px 16px var(--nm-shadow-light);
-    --nm-shadow-inset: inset 4px 4px 12px var(--nm-shadow-dark), inset -4px -4px 12px var(--nm-shadow-light);
-    --nm-shadow-sm: 3px 3px 8px var(--nm-shadow-dark), -3px -3px 8px var(--nm-shadow-light);
+    --overlay: oklch(0 0 0 / 0.65);
+    --elevation: 0 8px 28px oklch(0 0 0 / 0.5);
 }
 
 @theme inline {
     --font-sans: 'Inter Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-like: var(--like);
+    --color-rating: var(--rating);
+    --color-overlay: var(--overlay);
+
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
     --radius-2xl: calc(var(--radius) + 8px);
     --radius-3xl: calc(var(--radius) + 12px);
-    --radius-4xl: calc(var(--radius) + 16px);
-    --shadow-neon-primary: 0 0 8px oklch(0.68 0.15 237 / 0.35), 0 0 20px oklch(0.68 0.15 237 / 0.12);
-    --shadow-neon-violet: 0 0 8px oklch(0.65 0.22 300 / 0.35), 0 0 20px oklch(0.65 0.22 300 / 0.12);
-    --shadow-neon-secondary: 0 0 10px oklch(var(--secondary)), 0 0 20px oklch(var(--secondary) / 0.5);
-    --shadow-neon-destructive: 0 0 10px oklch(var(--destructive)), 0 0 20px oklch(var(--destructive) / 0.5);
-    --shadow-neon-accent: 0 0 10px oklch(var(--accent)), 0 0 20px oklch(var(--accent) / 0.5);
+
+    /* Única sombra del sistema: lo que flota encima (menús, hojas, avisos). */
+    --shadow-overlay: var(--elevation);
+
+    /* Escala de texto: 12px es el mínimo legible. */
+    --text-xs: 0.75rem;
+    --text-xs--line-height: 1rem;
+    --text-sm: 0.875rem;
+    --text-sm--line-height: 1.25rem;
+    --text-base: 0.9375rem;
+    --text-base--line-height: 1.4rem;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+    * {
+        @apply border-border outline-ring/50;
     }
-  html {
-    @apply font-sans bg-background;
-    /* iOS fallback: -webkit-fill-available works with collapsing URL bar */
-    min-height: 100%;
-    min-height: -webkit-fill-available;
-    /* Prevent overscroll bounce on the page itself (not content scroll) */
-    overscroll-behavior-y: none;
+    html {
+        @apply font-sans bg-background;
+        min-height: 100%;
+        min-height: -webkit-fill-available;
+        overscroll-behavior-y: none;
     }
-  body {
-    @apply font-sans bg-background text-foreground;
-    min-height: 100vh;
-    min-height: 100dvh;
-    /* Body is the main scroll container on mobile — no nested scroll.
-       Block overscroll bounce only on Y to avoid weird iOS Safari issues. */
-    overscroll-behavior-y: none;
-    /* Smooth momentum scrolling on iOS */
-    -webkit-overflow-scrolling: touch;
-
-    /* P3: Antialiasing + Inter OpenType features + escala tipográfica adaptativa */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    font-size: clamp(15px, 1.6vw, 17px);
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'kern';
-    text-rendering: optimizeLegibility;
-
-    /* Cyber-grid painted on body — NO background-attachment:fixed
-       (breaks iOS Safari). The ambient spotlights live on a ::before
-       with position:fixed so they stay viewport-relative correctly. */
-    background-image:
-      linear-gradient(var(--grid-color) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
-    background-size: 36px 36px;
+    body {
+        @apply font-sans bg-background text-foreground text-base;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overscroll-behavior-y: none;
+        -webkit-overflow-scrolling: touch;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: 'cv02', 'cv03', 'cv04', 'kern';
+    }
+    /* Foco visible en todo lo que se puede activar con teclado */
+    :is(a, button, [role="button"], [role="tab"], summary):focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
     }
 }
 
-/* Fixed viewport spotlight (iOS Safari safe — uses a fixed pseudo-element
-   instead of background-attachment:fixed which is broken on WebKit) */
-/* z-index: -1 keeps the spotlight under the app WITHOUT a `body > *` rule:
-   an un-layered rule on body children overrides Tailwind's layered
-   utilities (position: fixed, z-index) and breaks every modal/toast
-   portaled to document.body. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background-image:
-    radial-gradient(ellipse 60% 35% at 50% -5%, var(--spotlight-color) 0%, transparent 50%),
-    radial-gradient(ellipse 40% 30% at 90% 95%, var(--spotlight-color) 0%, transparent 60%);
-}
-
-/* ============================================================
-   ORB ANIMATIONS — organic liquid morphing with rotation
-   ============================================================ */
-@keyframes fluid-morph-1 {
-  0%, 100% {
-    border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%;
-    transform: translate(0px, 0px) rotate(0deg) scale(1);
-  }
-  33% {
-    border-radius: 70% 30% 52% 48% / 60% 40% 60% 40%;
-    transform: translate(3vw, -4vh) rotate(120deg) scale(1.08);
-  }
-  66% {
-    border-radius: 50% 50% 30% 70% / 30% 70% 30% 70%;
-    transform: translate(-3vw, 4vh) rotate(240deg) scale(0.92);
-  }
-}
-@keyframes fluid-morph-2 {
-  0%, 100% {
-    border-radius: 70% 30% 52% 48% / 60% 40% 60% 40%;
-    transform: translate(0px, 0px) rotate(0deg) scale(1);
-  }
-  50% {
-    border-radius: 40% 60% 40% 60% / 50% 50% 50% 50%;
-    transform: translate(-4vw, 3vh) rotate(-180deg) scale(1.06);
-  }
-}
-@keyframes fluid-morph-3 {
-  0%, 100% {
-    border-radius: 50% 50% 30% 70% / 30% 70% 30% 70%;
-    transform: translate(0px, 0px) rotate(0deg) scale(1);
-  }
-  50% {
-    border-radius: 60% 40% 70% 30% / 40% 60% 40% 60%;
-    transform: translate(4vw, -2vh) rotate(180deg) scale(1.05);
-  }
-}
-
-/* ============================================================
-   GLASS UTILITIES
-   ============================================================ */
-.glass {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(1.2);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  border: 1px solid var(--glass-border);
-}
-
-/* ============================================================
-   LIQUID GLASS — translucent refractive surfaces
-   Registered with @utility so responsive variants work (md:liquid-glass).
-   ============================================================ */
-
-/* Base surface.
-   IMPORTANT: the backdrop-filter lives on ::before, NOT on the element.
-   backdrop-filter (like transform/filter) turns the element into the
-   containing block for position:fixed descendants, which would break the
-   fullscreen modals rendered inside PublicationCard (comments, likers,
-   edit, options). The pseudo-element is a child, so fixed children of the
-   card keep the viewport as their containing block. */
-@utility liquid-glass {
-  position: relative;
-  border-radius: 1.5rem;
-  border: 1px solid var(--lg-border);
-  box-shadow: var(--lg-shadow);
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    /* P7: Sheen pasivo inclinado — visible en touch sin hover; simula luz ambiental superior-izquierda.
-       En desktop el glare dinámico (::after) lo complementa. */
-    background:
-      linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.22) 0%,
-        rgba(255, 255, 255, 0.06) 35%,
-        transparent 60%
-      ),
-      linear-gradient(180deg, var(--lg-sheen-soft), transparent 24%),
-      var(--lg-bg);
-    /* P2: blur adaptativo via variable — 14px mobile, 24px desktop */
-    backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  }
-
-  /* Dynamic specular glare — tracks the pointer via --glare-x/--glare-y
-     (updated by use3DTilt). Only revealed on hover-capable devices; touch
-     screens keep just the static sheen from ::before. */
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, -20%), var(--lg-glare), transparent 55%);
-    opacity: 0;
-    transition: opacity 0.35s ease;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover::after { opacity: 1; }
-  }
-
-  /* Keep content readable when backdrop-filter isn't supported */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    &::before { background: var(--lg-fallback); }
-  }
-}
-
-/* Hover: neon glow + border refraction only — no transform, so it is safe
-   on elements that contain position:fixed modals (PublicationCard). */
-@utility liquid-glass-hover {
-  transition: box-shadow 0.35s ease, border-color 0.35s ease;
-  @media (hover: hover) {
-    &:hover {
-      border-color: var(--lg-border-hover);
-      box-shadow: var(--lg-shadow-hover);
-    }
-  }
-}
-
-/* Hover lift: adds translateY. transform creates a containing block for
-   fixed descendants — use ONLY on elements without fullscreen modals inside
-   (widget cards, buttons, links). */
-@utility liquid-lift {
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
-  @media (hover: hover) {
-    &:hover {
-      transform: translateY(-4px);
-      border-color: var(--lg-border-hover);
-      box-shadow: var(--lg-shadow-hover);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-    &:hover { transform: none; }
-  }
-}
-
-/* ============================================================
-   NEUMORPHISM — soft extruded / inset controls (Tendencia 2026).
-   For small tactile controls (buttons, pills, fields) sitting on
-   matte surfaces; large translucent surfaces stay liquid-glass.
-   Tokens: --nm-bg / --nm-shadow / --nm-shadow-sm / --nm-shadow-inset.
-   ============================================================ */
-@utility neu-raised {
-  background: var(--nm-bg);
-  box-shadow: var(--nm-shadow);
-}
-@utility neu-raised-sm {
-  background: var(--nm-bg);
-  box-shadow: var(--nm-shadow-sm);
-}
-@utility neu-inset {
-  background: var(--nm-bg);
-  box-shadow: var(--nm-shadow-inset);
-}
-/* Tactile press: the raised control sinks into the surface on tap */
-@utility neu-pressable {
-  transition: box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-  &:active {
-    box-shadow: var(--nm-shadow-inset);
-    transform: scale(0.97);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-    &:active { transform: none; }
-  }
-}
-
-.liquid-orbs {
-  position: fixed;
-  inset: 0;
-  z-index: -10;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: var(--orb-opacity);
-}
-.liquid-orbs span {
-  position: absolute;
-  will-change: transform, border-radius;
-}
-.liquid-orb-1 {
-  top: -10%; left: -8%;
-  width: 46vw; height: 46vw;
-  min-width: 320px; min-height: 320px;
-  background: radial-gradient(circle, var(--neon-cyan) 0%, transparent 65%);
-  animation: fluid-morph-1 22s ease-in-out infinite;
-}
-.liquid-orb-2 {
-  top: 28%; right: -12%;
-  width: 40vw; height: 40vw;
-  min-width: 280px; min-height: 280px;
-  background: radial-gradient(circle, var(--neon-violet) 0%, transparent 65%);
-  animation: fluid-morph-2 26s ease-in-out infinite;
-}
-.liquid-orb-3 {
-  bottom: -12%; left: 18%;
-  width: 42vw; height: 42vw;
-  min-width: 300px; min-height: 300px;
-  background: radial-gradient(circle, var(--primary) 0%, transparent 65%);
-  animation: fluid-morph-3 30s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .liquid-orbs span { animation: none; }
-}
-
-/* Gooey filter connector — desktop only. The feGaussianBlur+feColorMatrix
-   chain re-rasterizes the whole orb layer on every morph frame, which phone
-   GPUs can't sustain; the orbs' radial gradients already give soft edges. */
-.liquid-gooey { filter: none; }
-@media (min-width: 768px) {
-  .liquid-gooey { filter: url('#liquid-gooey-filter'); }
-}
-
-/* 3D PERSPECTIVE UTILITIES */
-@utility perspective-1000 {
-  perspective: 1000px;
-  transform-style: preserve-3d;
-}
-@utility preserve-3d {
-  transform-style: preserve-3d;
-}
-@utility backface-hidden {
-  backface-visibility: hidden;
-}
-
-/* ============================================================
-   SECTION TITLE UTILITIES
-   ============================================================ */
-.section-title {
-  font-size: clamp(1.75rem, 5vw, 2.75rem);
-  font-weight: 800;
-  line-height: 1.15;
-  background: linear-gradient(
-    135deg,
-    oklch(0.85 0.10 237) 0%,
-    oklch(0.68 0.15 237) 30%,
-    oklch(0.65 0.22 300) 70%,
-    oklch(0.85 0.10 237) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  letter-spacing: -0.02em;
-}
-
-.dark .section-title {
-  background: linear-gradient(
-    135deg,
-    oklch(0.90 0.12 200) 0%,
-    oklch(0.75 0.18 237) 35%,
-    oklch(0.72 0.25 300) 70%,
-    oklch(0.85 0.14 200) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.section-subtitle {
-  font-size: clamp(0.95rem, 2.5vw, 1.125rem);
-  color: oklch(0.5 0 0);
-  line-height: 1.7;
-  max-width: 560px;
-  margin: 0 auto;
-}
-
-.dark .section-subtitle {
-  color: oklch(0.65 0.02 237);
-}
-
-.section-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.875rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background: oklch(0.68 0.15 237 / 0.12);
-  color: oklch(0.59 0.14 242);
-  border: 1px solid oklch(0.68 0.15 237 / 0.25);
-}
-
-.dark .section-badge {
-  background: oklch(0.68 0.15 237 / 0.18);
-  color: oklch(0.80 0.14 237);
-  border-color: oklch(0.68 0.15 237 / 0.35);
-}
-
-/* ============================================================
-   ELASTIC 3D MODALS — panels pop out of the glass depth with a
-   springy overshoot. Transform-only: cheap on mobile GPUs.
-   ============================================================ */
-@keyframes modal-elastic-in {
-  0% {
-    opacity: 0;
-    transform: perspective(1000px) translateY(56px) rotateX(7deg) scale(0.96);
-  }
-  60% {
-    opacity: 1;
-    transform: perspective(1000px) translateY(-7px) rotateX(-1.5deg) scale(1.01);
-  }
-  80% {
-    transform: perspective(1000px) translateY(2px) rotateX(0.5deg) scale(0.998);
-  }
-  100% {
-    opacity: 1;
-    transform: perspective(1000px) translateY(0) rotateX(0) scale(1);
-  }
-}
-.modal-elastic {
-  animation: modal-elastic-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  transform-origin: 50% 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  .modal-elastic { animation: none; }
-}
-
-/* wave hand animation */
-@keyframes wave {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(14deg); }
-  50% { transform: rotate(-8deg); }
-  75% { transform: rotate(14deg); }
-}
-
-/* scrollbar-hide utility for horizontal scroll sections */
+/* Listas horizontales sin barra de desplazamiento */
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* ============================================================
-   iOS SAFE-AREA UTILITIES
+   ZONAS SEGURAS (iOS)
    ============================================================ */
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
 .px-safe {
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
 }
-.mb-safe { margin-bottom: env(safe-area-inset-bottom, 0px); }
-.mt-safe { margin-top: env(safe-area-inset-top, 0px); }
-
-/* Bottom padding that combines a base height + home-indicator inset */
-.pb-safe-nav { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+/* Alto de la barra inferior + indicador de inicio */
+.pb-safe-nav { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+.bottom-above-nav { bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
 
 /* ============================================================
-   DYNAMIC VIEWPORT HEIGHT (iOS URL bar safe)
-   - 100vh in iOS Safari includes URL bar → cuts content
-   - 100dvh shrinks/expands with URL bar (iOS 15.4+)
-   - Falls back to 100vh on older browsers
+   ALTO DEL VIEWPORT
+   100vh incluye la barra de iOS Safari y corta contenido.
    ============================================================ */
 .h-dvh { height: 100vh; height: 100dvh; }
 .min-h-dvh { min-height: 100vh; min-height: 100dvh; }
-.h-dvh-minus-nav { height: calc(100vh - 4rem); height: calc(100dvh - 4rem); }
-
-/* Stable viewport height — doesn't shift when iOS URL bar appears/disappears.
-   Use this for full-screen pages like the chat where you don't want jitter. */
 .h-svh { height: 100vh; height: 100svh; }
 .min-h-svh { min-height: 100vh; min-height: 100svh; }
 
 /* ============================================================
-   TOUCH POLISH
+   TACTO
    ============================================================ */
 button, a, [role="button"], input[type="button"], input[type="submit"] {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
-/* Avoid ugly long-press callouts on non-text interactive elements */
-button, [role="button"] {
-  -webkit-touch-callout: none;
-}
+button, [role="button"] { -webkit-touch-callout: none; }
 
-/* ============================================================
-   MOBILE TOUCH TARGET & PRESS FEEDBACK (Apple HIG: 44×44pt min)
-   ============================================================ */
-
-/* Ensures interactive icon buttons hit 44px minimum — the Apple Human
-   Interface Guidelines minimum for comfortable touch targets. Applies
-   only on pointer-coarse (touch) devices so desktop layout is unaffected. */
 @media (pointer: coarse) {
-  .touch-target {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  /* Active press scale — gives native-feel tactile response on tap */
-  button:active:not(:disabled),
-  [role="button"]:active:not([aria-disabled="true"]) {
-    transform: scale(0.97);
-    transition: transform 0.08s ease;
-  }
-
-  /* Soften active scale on small icon-only buttons */
-  .btn-icon:active {
-    transform: scale(0.92);
-  }
+    .touch-target { min-height: 44px; min-width: 44px; }
+    /* iOS hace zoom si el campo mide menos de 16px */
+    input:not([type="range"]), textarea, select { font-size: 16px !important; }
 }
 
 /* ============================================================
-   MOBILE CARD DENSITY — tighter padding on small screens
-   Reduces vertical space so more content is visible above the fold
+   ESQUELETOS DE CARGA
    ============================================================ */
-@media (max-width: 767px) {
-  /* P4: border-radius mobile — 22px (más orgánico que 18px, menor que desktop 24px) */
-  .liquid-glass {
-    border-radius: 22px;
-  }
-
-  /* Give enough room at the bottom for the 60px bottom nav
-     + safe area (already done with pb-safe-nav on the scroll container,
-     but this catches any loose fixed-bottom items) */
-  .mobile-bottom-safe {
-    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
-  }
+@keyframes skeleton-fade {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}
+.skeleton {
+    background: var(--muted);
+    animation: skeleton-fade 1.4s ease-in-out infinite;
 }
 
-/* P2: Desktop — blur completo (calidad sobre rendimiento en GPU dedicada) */
-@media (min-width: 768px) {
-  :root {
-    --lg-blur: 24px;
-    --lg-saturate: 1.6;
-  }
-}
-
-/* Bubble active indicator styles removed */
-
-/* ============================================================
-   P6 — MATERIAL SYSTEM (3 niveles de glass)
-   Thin: tooltips, menús · Regular: cards (liquid-glass) · Thick: sheets, modales
-   ============================================================ */
-
-/* Thin Material — tooltips, menús contextuales, popovers */
-@utility glass-thin {
-  backdrop-filter: blur(8px) saturate(1.2);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2);
-  background: oklch(1 0 0 / 0.55);
-  border: 1px solid oklch(1 0 0 / 0.60);
-}
-.dark .glass-thin {
-  background: oklch(0.12 0.005 240 / 0.60);
-  border-color: oklch(1 0 0 / 0.10);
-}
-
-/* Thick Material — sheets de bottom nav, sidebars, overlays de modales */
-@utility glass-thick {
-  backdrop-filter: blur(32px) saturate(1.8);
-  -webkit-backdrop-filter: blur(32px) saturate(1.8);
-  background: oklch(1 0 0 / 0.72);
-  border: 1px solid oklch(1 0 0 / 0.55);
-}
-.dark .glass-thick {
-  background: oklch(0.12 0.005 240 / 0.82);
-  border-color: oklch(1 0 0 / 0.12);
-}
-
+/* Quien pide menos movimiento no recibe ninguno */
 @media (prefers-reduced-motion: reduce) {
-  .glass-thin, .glass-thick { backdrop-filter: none; -webkit-backdrop-filter: none; }
-}
-
-/* ============================================================
-   P9 — @starting-style ENTRY ANIMATIONS
-   Cards aparecen con fade+slide al navegar (CSS puro, sin JS).
-   Gated behind feature detection — fallback: elementos aparecen
-   instantáneamente (ya funcional sin la feature).
-   ============================================================ */
-@supports (animation-timeline: scroll()) {
-  .liquid-glass {
-    transition:
-      opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-      transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @starting-style {
-    .liquid-glass {
-      opacity: 0;
-      transform: translateY(12px) scale(0.985);
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .liquid-glass { transition: none; }
-    @starting-style { .liquid-glass { opacity: 1; transform: none; } }
-  }
 }
-
-/* ============================================================
-   P10 — SKELETON SHIMMER
-   Reemplaza el animate-pulse estático de Tailwind con un
-   gradiente deslizante tipo iOS nativo. La clase skeleton-shimmer
-   se aplica en Skeleton.tsx.
-   ============================================================ */
-@keyframes shimmer {
-  0%   { background-position: -200% center; }
-  100% { background-position:  200% center; }
-}
-
-.skeleton-shimmer {
-  background:
-    linear-gradient(
-      90deg,
-      oklch(0.92 0.003 240) 0%,
-      oklch(0.96 0.003 240) 40%,
-      oklch(0.92 0.003 240) 80%
-    );
-  background-size: 200% 100%;
-  animation: shimmer 1.8s ease-in-out infinite;
-}
-.dark .skeleton-shimmer {
-  background:
-    linear-gradient(
-      90deg,
-      oklch(0.22 0.005 240) 0%,
-      oklch(0.28 0.008 237) 40%,
-      oklch(0.22 0.005 240) 80%
-    );
-  background-size: 200% 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer {
-    animation: none;
-    background: oklch(0.92 0.003 240);
-  }
-  .dark .skeleton-shimmer {
-    background: oklch(0.22 0.005 240);
-  }
-}
-
-/* ============================================================
-   PROFILE REDESIGN — Liquid Glass Cover & Bento Utilities
-   ============================================================ */
-@utility profile-hero-cover {
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 20% 20%, oklch(0.68 0.15 237 / 0.35) 0%, transparent 60%),
-    radial-gradient(ellipse at 80% 80%, oklch(0.72 0.18 200 / 0.25) 0%, transparent 60%),
-    linear-gradient(135deg, oklch(0.20 0.01 240 / 0.85) 0%, oklch(0.12 0.005 240 / 0.95) 100%);
-  border-bottom: 1px solid var(--lg-border);
-}
-:root:not(.dark) .profile-hero-cover {
-  background:
-    radial-gradient(ellipse at 20% 20%, oklch(0.68 0.15 237 / 0.20) 0%, transparent 60%),
-    radial-gradient(ellipse at 80% 80%, oklch(0.72 0.18 200 / 0.20) 0%, transparent 60%),
-    linear-gradient(135deg, oklch(0.96 0.01 240 / 0.95) 0%, oklch(0.92 0.005 240 / 0.95) 100%);
-}
-
-@utility bento-card-glass {
-  position: relative;
-  border-radius: 1.25rem;
-  border: 1px solid var(--lg-border);
-  background: var(--lg-bg);
-  box-shadow: var(--lg-shadow);
-  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  .bento-card-glass:hover {
-    box-shadow: var(--lg-shadow-hover);
-    transform: translateY(-2px);
-  }
-}
-
-

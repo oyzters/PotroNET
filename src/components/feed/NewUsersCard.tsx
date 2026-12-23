@@ -1,35 +1,31 @@
 import { Link } from 'react-router-dom';
-import { UserPlusIcon, UserIcon } from 'lucide-react';
+import { Avatar } from '@/components/ui/Avatar';
 import { FeedWidgetCard } from './FeedWidgetCard';
+import { FollowButton } from './FollowButton';
 
-interface NewUser {
+export interface FeedNewUser {
     id: string;
     full_name: string;
-    avatar_url: string;
+    avatar_url: string | null;
+    career?: { name: string } | null;
 }
 
-export function NewUsersCard({ users }: { users: NewUser[] }) {
-    if (users.length === 0) return null;
-
+/** En pantallas grandes las sugerencias ya están en el panel derecho. */
+export function NewUsersCard({ users }: { users: FeedNewUser[] }) {
     return (
-        <FeedWidgetCard
-            accentColor=""
-            bgTint="bg-muted/30"
-            icon={<UserPlusIcon className="h-4 w-4 text-muted-foreground" />}
-            title="Sugerencias para ti"
-        >
-            <div className="flex gap-4 overflow-x-auto scrollbar-hide pb-1">
-                {users.map(u => (
-                    <Link key={u.id} to={`/profile/${u.id}`} className="flex flex-col items-center gap-1.5 shrink-0 group">
-                        <div className="h-14 w-14 rounded-full overflow-hidden bg-muted flex items-center justify-center">
-                            {u.avatar_url
-                                ? <img src={u.avatar_url} alt="" className="h-full w-full object-cover" />
-                                : <UserIcon className="h-6 w-6 text-muted-foreground" />}
-                        </div>
-                        <p className="text-[11px] font-medium truncate max-w-[60px] text-center">{u.full_name.split(' ')[0]}</p>
-                    </Link>
+        <FeedWidgetCard title="Quizá conozcas a" className="lg:hidden">
+            <ul className="scrollbar-hide -mx-4 flex gap-3 overflow-x-auto px-4">
+                {users.map(user => (
+                    <li key={user.id} className="flex w-36 shrink-0 flex-col items-center rounded-xl border p-3 text-center">
+                        <Link to={`/profile/${user.id}`} className="flex w-full flex-col items-center">
+                            <Avatar name={user.full_name} url={user.avatar_url} size="lg" />
+                            <span className="mt-2 w-full truncate text-sm font-semibold">{user.full_name}</span>
+                            <span className="mb-3 w-full truncate text-xs text-muted-foreground">{user.career?.name ?? 'ITSON'}</span>
+                        </Link>
+                        <FollowButton userId={user.id} name={user.full_name} />
+                    </li>
                 ))}
-            </div>
+            </ul>
         </FeedWidgetCard>
     );
 }

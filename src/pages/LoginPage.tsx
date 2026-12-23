@@ -1,17 +1,16 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { SunIcon, MoonIcon, ArrowLeftIcon, LogInIcon, MailIcon, CheckCircleIcon } from 'lucide-react';
+import { ArrowLeftIcon, LogInIcon, MailIcon, CheckCircleIcon } from 'lucide-react';
 
 const ALLOWED_DOMAIN = '@potros.itson.edu.mx';
 
 export function LoginPage() {
     const { signIn, signInWithGoogle, resendVerification } = useAuth();
-    const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const [username, setUsername] = useState('');
@@ -79,9 +78,7 @@ export function LoginPage() {
                     <ArrowLeftIcon className="h-4 w-4" />
                     Volver
                 </Link>
-                <Button variant="ghost" size="icon" onClick={toggleTheme}>
-                    {theme === 'light' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
-                </Button>
+                <ThemeToggle />
             </div>
 
             {/* Login form */}

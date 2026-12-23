@@ -1,18 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { SunIcon, MoonIcon, ArrowLeftIcon, UserPlusIcon, CheckCircleIcon, CheckIcon, CircleIcon } from 'lucide-react';
+import { ArrowLeftIcon, UserPlusIcon, CheckCircleIcon, CheckIcon, CircleIcon } from 'lucide-react';
 
 const ALLOWED_DOMAIN = '@potros.itson.edu.mx';
 
 export function RegisterPage() {
     const { signUp, signInWithGoogle } = useAuth();
-    const { theme, toggleTheme } = useTheme();
     const [fullName, setFullName] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -83,9 +82,7 @@ export function RegisterPage() {
                     <ArrowLeftIcon className="h-4 w-4" />
                     Volver
                 </Link>
-                <Button variant="ghost" size="icon" onClick={toggleTheme}>
-                    {theme === 'light' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
-                </Button>
+                <ThemeToggle />
             </div>
 
             {/* Register form */}

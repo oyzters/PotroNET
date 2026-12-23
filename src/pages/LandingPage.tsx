@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import {
     UsersIcon,
@@ -10,8 +10,8 @@ import {
     LockKeyholeIcon,
     SmartphoneIcon,
     DownloadIcon,
-    SunIcon,
-    MoonIcon,
+    
+    
     ArrowRightIcon,
     CheckIcon,
     SparklesIcon,
@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 
 export function LandingPage() {
-    const { theme, toggleTheme } = useTheme();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     const features = [
@@ -76,9 +75,7 @@ export function LandingPage() {
                         </span>
                     </div>
                     <div className="flex items-center gap-3">
-                        <Button variant="ghost" size="icon" onClick={toggleTheme}>
-                            {theme === 'light' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
-                        </Button>
+                        <ThemeToggle />
                         
                         {/* Desktop buttons */}
                         <div className="hidden md:flex items-center gap-3">

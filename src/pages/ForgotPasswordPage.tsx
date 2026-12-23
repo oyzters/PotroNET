@@ -1,17 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { SunIcon, MoonIcon, ArrowLeftIcon, MailIcon, CheckCircleIcon } from 'lucide-react';
+import { ArrowLeftIcon, MailIcon, CheckCircleIcon } from 'lucide-react';
 
 const ALLOWED_DOMAIN = '@potros.itson.edu.mx';
 
 export function ForgotPasswordPage() {
     const { forgotPassword } = useAuth();
-    const { theme, toggleTheme } = useTheme();
     const [username, setUsername] = useState('');
     const [loading, setLoading] = useState(false);
     const [sent, setSent] = useState(false);
@@ -43,9 +42,7 @@ export function ForgotPasswordPage() {
                     <ArrowLeftIcon className="h-4 w-4" />
                     Volver
                 </Link>
-                <Button variant="ghost" size="icon" onClick={toggleTheme}>
-                    {theme === 'light' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
-                </Button>
+                <ThemeToggle />
             </div>
 
             <div className="flex flex-1 items-center justify-center p-4">

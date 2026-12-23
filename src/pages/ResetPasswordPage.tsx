@@ -1,15 +1,14 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { SunIcon, MoonIcon, CheckCircleIcon, ShieldIcon } from 'lucide-react';
+import { CheckCircleIcon, ShieldIcon } from 'lucide-react';
 
 export function ResetPasswordPage() {
-    const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const [password, setPassword] = useState('');
@@ -70,9 +69,7 @@ export function ResetPasswordPage() {
             </div>
 
             <div className="flex items-center justify-end p-4">
-                <Button variant="ghost" size="icon" onClick={toggleTheme}>
-                    {theme === 'light' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
-                </Button>
+                <ThemeToggle />
             </div>
 
             <div className="flex flex-1 items-center justify-center p-4">
