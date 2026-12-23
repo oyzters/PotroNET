@@ -33,25 +33,11 @@
     
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-    <script>
-      // Antes de pintar: aplica el tema elegido o el del sistema y evita el destello.
-      (function () {
-        var stored = localStorage.getItem('potronet-theme-preference');
-        var dark = stored ? stored === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        if (dark) document.documentElement.classList.add('dark');
-      })();
-    </script>
+    <script src="/theme.js"></script>
     <title>PotroNET - La Red Social Universitaria de ITSON</title>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
-        });
-      }
-    </script>
   </body>
 </html>
